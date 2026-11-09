@@ -4,17 +4,17 @@
  * page.
  *
  * The two change tools listed in mlsimport-mcp-standalone-pages-edit.php:
- * update-page-block lays new options and/or styles over one block,
- * remove-page-block takes one block off the page. Both find the block by its
- * position (1 is the first plugin block on the page, as page-blocks lists
+ * design-change (action update-page-block) lays new options and/or styles over one block,
+ * standalone-delete (action remove-page-block) takes one block off the page. Both find the block by its
+ * position (1 is the first plugin block on the page, as design-read (action page-blocks) lists
  * them), check everything before the page is touched, write through the
  * page's own builder (the Elementor document or the block content) and
  * answer with the page's blocks as they are afterwards.
  *
  * Public interface:
  *   mlsimport_mcp_page_block_at( $page, $input )   the block at the asked position
- *   mlsimport_mcp_update_page_block( $input )      tool: update-page-block
- *   mlsimport_mcp_remove_page_block( $input )      tool: remove-page-block
+ *   mlsimport_mcp_update_page_block( $input )      tool: design-change (action update-page-block)
+ *   mlsimport_mcp_remove_page_block( $input )      tool: standalone-delete (action remove-page-block)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -38,16 +38,16 @@ function mlsimport_mcp_page_block_at( WP_Post $page, array $input ) {
 		return new WP_Error(
 			'mlsimport_block_position_unknown',
 			empty( $rows )
-				? __( 'This page has no plugin block; add-page-blocks adds one.', 'mlsimport' )
+				? __( 'This page has no plugin block; design-change (action add-page-blocks) adds one.', 'mlsimport' )
 				/* translators: %d: how many plugin blocks the page has. */
-				: sprintf( __( 'This page has %d plugin blocks; see their positions with page-blocks.', 'mlsimport' ), count( $rows ) )
+				: sprintf( __( 'This page has %d plugin blocks; see their positions with design-read (action page-blocks).', 'mlsimport' ), count( $rows ) )
 		);
 	}
 	return $rows[ $position - 1 ];
 }
 
 /**
- * Tool update-page-block: change the options and/or the styles of one block.
+ * Tool design-change (action update-page-block): change the options and/or the styles of one block.
  *
  * Step by step:
  * 1. The page and the position must exist, and at least one option or style
@@ -144,7 +144,7 @@ function mlsimport_mcp_update_page_block( array $input ) {
 }
 
 /**
- * Tool remove-page-block: take one block off a page.
+ * Tool standalone-delete (action remove-page-block): take one block off a page.
  *
  * @param array $input {
  *     @type int $page_id  The page.

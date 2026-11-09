@@ -33,6 +33,7 @@
 	var TextareaControl   = components.TextareaControl;
 	var SelectControl     = components.SelectControl;
 	var ToggleControl     = components.ToggleControl;
+	var ComboboxControl   = components.ComboboxControl;
 	var FormTokenField    = components.FormTokenField;
 	var Button            = components.Button;
 	var BaseControl       = components.BaseControl;
@@ -121,6 +122,21 @@
 						return Object.prototype.hasOwnProperty.call( labelToVal, t ) ? labelToVal[ t ] : t;
 					} );
 					onChange( ids.join( ',' ) );
+				}
+			} );
+		}
+		// Searchable single choice from the { value: label } options. Clearing the
+		// field hands back null; the attribute is a string, so it stores ''.
+		if ( f.type === 'combobox' && ComboboxControl ) {
+			return el( ComboboxControl, {
+				key: reactKey,
+				label: f.label,
+				value: value || '',
+				options: Object.keys( f.options || {} ).map( function ( key ) {
+					return { value: key, label: f.options[ key ] };
+				} ),
+				onChange: function ( v ) {
+					onChange( v || '' );
 				}
 			} );
 		}
@@ -389,7 +405,15 @@
 	 * @param {Object} props - Gutenberg edit() props.
 	 * @return {Object} A wp.element control element.
 	 */
-	function controlFor( f, props ) {
+	function controlFor( f, props, fields ) {
+		// Dependent choices reuse one saved field; unavailable MLS scopes disappear.
+		if ( f.options_by && f.options_key ) {
+			f = Object.assign( {}, f, { options: f.options_by[ props.attributes[ f.options_key ] ] || f.options } );
+			// An input the selected parent has no choices for is not offered at all.
+			if ( f.hide_empty && ! Object.keys( f.options || {} ).length ) {
+				return null;
+			}
+		}
 		// Repeaters manage their own array attribute
 		if ( f.type === 'repeater' ) {
 			return repeaterControl( f, props );
@@ -398,6 +422,14 @@
 		return inputControl( f, props.attributes[ f.key ], function ( v ) {
 			var update = {};
 			update[ f.key ] = v;
+			// Reset a dependent choice when the new parent no longer offers it.
+			( fields || [] ).forEach( function ( dependent ) {
+				if ( dependent.options_key !== f.key || ! dependent.options_by ) return;
+				var choices = dependent.options_by[ v ] || dependent.options || {};
+				if ( ! Object.prototype.hasOwnProperty.call( choices, props.attributes[ dependent.key ] ) ) {
+					update[ dependent.key ] = dependent.default;
+				}
+			} );
 			props.setAttributes( update );
 		}, f.key );
 	}
@@ -435,7 +467,7 @@
 						PanelBody,
 						{ key: 'options', title: block.title, initialOpen: true },
 						fields.map( function ( f ) {
-							return controlFor( f, props );
+							return controlFor( f, props, fields );
 						} )
 					),
 					lookPanel

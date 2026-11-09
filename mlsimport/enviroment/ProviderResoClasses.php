@@ -116,6 +116,34 @@ class RealtorCaResoClass extends ResoBase {
 		return $fields;
 	}
 
+	/**
+	 * Say how home comparison reports read DDF.
+	 *
+	 * StructureType holds the type: PropertySubType "Single Family" covers both
+	 * houses and apartments.
+	 *
+	 * @return array See ResoBase::home_comparison_rules().
+	 */
+	public function home_comparison_rules() {
+		return array( 'type_field' => 'StructureType' ) + parent::home_comparison_rules();
+	}
+
+	/**
+	 * Return DDF's query limits, read from its own $metadata and live tests.
+	 *
+	 * StandardStatus cannot be used in $filter (HTTP 400). A listing that is no
+	 * longer for sale leaves the feed, so everything DDF returns is already Active.
+	 * $top above 100 is refused (HTTP 400).
+	 *
+	 * @return array<string,bool|int>
+	 */
+	protected function direct_query_rules() {
+		return array(
+			'skip_status_filter' => true,
+			'max_limit'          => 100,
+		);
+	}
+
 	/** Build CREA DDF's client-credentials token request. */
 	protected function direct_token_request( array $saved_options, array $config ) {
 		return array(
@@ -268,6 +296,14 @@ class ProptxResoClass extends ResoBase {
 
 	/** @var bool PropTx Direct MLS access is not currently implemented. */
 	protected $direct_access_supported = false;
+
+	/** @var bool PropTx issues a long-lived token, sent unchanged. */
+	protected $direct_uses_stored_token = true;
+
+	/** PropTx answers home comparison reports without Live MLS mode. */
+	public function supports_home_comparisons() {
+		return true;
+	}
 
 	/** Format PropTx sync times as full OData DateTimeOffset literals. */
 	protected function format_stored_timestamp( $value ) {

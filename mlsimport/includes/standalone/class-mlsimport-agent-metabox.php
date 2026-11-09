@@ -21,11 +21,11 @@ class Mlsimport_Agent_Metabox {
 	 */
 	public static function tabs(): array {
 		return array(
-			'identity' => 'Identity',
-			'contact'  => 'Contact',
-			'office'   => 'Office',
-			'profile'  => 'Profile',
-			'display'  => 'Display',
+			'identity' => __( 'Identity', 'mlsimport' ),
+			'contact'  => __( 'Contact', 'mlsimport' ),
+			'office'   => __( 'Office', 'mlsimport' ),
+			'profile'  => __( 'Profile', 'mlsimport' ),
+			'display'  => __( 'Display', 'mlsimport' ),
 		);
 	}
 
@@ -46,40 +46,40 @@ class Mlsimport_Agent_Metabox {
 	public static function fields(): array {
 		return array(
 			// Identity (RESO Member).
-			array( 'key' => 'ListAgentFullName', 'tab' => 'identity', 'label' => 'Agent Name', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListAgentMlsId', 'tab' => 'identity', 'label' => 'Agent MLS ID', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'MemberNationalAssociationId', 'tab' => 'identity', 'label' => 'NRDS ID', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'JobTitle', 'tab' => 'identity', 'label' => 'Title', 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentFullName', 'tab' => 'identity', 'label' => __( 'Agent Name', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentMlsId', 'tab' => 'identity', 'label' => __( 'Agent MLS ID', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'MemberNationalAssociationId', 'tab' => 'identity', 'label' => __( 'NRDS ID', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'JobTitle', 'tab' => 'identity', 'label' => __( 'Title', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
 
 			// Contact (RESO Member).
-			array( 'key' => 'ListAgentEmail', 'tab' => 'contact', 'label' => 'Email', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListAgentPreferredPhone', 'tab' => 'contact', 'label' => 'Preferred Phone', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListAgentDirectPhone', 'tab' => 'contact', 'label' => 'Direct Phone', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListAgentMobilePhone', 'tab' => 'contact', 'label' => 'Mobile Phone', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'MemberURL', 'tab' => 'contact', 'label' => 'Website', 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentEmail', 'tab' => 'contact', 'label' => __( 'Email', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentPreferredPhone', 'tab' => 'contact', 'label' => __( 'Preferred Phone', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentDirectPhone', 'tab' => 'contact', 'label' => __( 'Direct Phone', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentMobilePhone', 'tab' => 'contact', 'label' => __( 'Mobile Phone', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'MemberURL', 'tab' => 'contact', 'label' => __( 'Website', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
 
 			// Office (RESO Office).
-			array( 'key' => 'ListOfficeName', 'tab' => 'office', 'label' => 'Office Name', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListOfficePhone', 'tab' => 'office', 'label' => 'Office Phone', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListOfficeMlsId', 'tab' => 'office', 'label' => 'Office MLS ID', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'OfficeAddress', 'tab' => 'office', 'label' => 'Office Address', 'type' => 'textarea', 'origin' => 'mls' ),
+			array( 'key' => 'ListOfficeName', 'tab' => 'office', 'label' => __( 'Office Name', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListOfficePhone', 'tab' => 'office', 'label' => __( 'Office Phone', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListOfficeMlsId', 'tab' => 'office', 'label' => __( 'Office MLS ID', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'OfficeAddress', 'tab' => 'office', 'label' => __( 'Office Address', 'mlsimport' ), 'type' => 'textarea', 'origin' => 'mls' ),
 
 			// Profile (portal-supplied, not RESO-standardized).
 			// Short hero blurb shown under the agent name. Separate from the full bio
 			// (the post editor / About section); when empty the hero falls back to a
 			// trim of that bio, so agents saved before this field still read well.
-			array( 'key' => 'teaser', 'tab' => 'profile', 'label' => 'Hero teaser (short blurb; falls back to the bio)', 'type' => 'textarea', 'origin' => 'local' ),
-			array( 'key' => 'specialties', 'tab' => 'profile', 'label' => 'Specialties', 'type' => 'textarea', 'origin' => 'local' ),
-			array( 'key' => 'languages', 'tab' => 'profile', 'label' => 'Languages', 'type' => 'text', 'origin' => 'local' ),
-			array( 'key' => 'areasServed', 'tab' => 'profile', 'label' => 'Areas Served', 'type' => 'textarea', 'origin' => 'local' ),
+			array( 'key' => 'teaser', 'tab' => 'profile', 'label' => __( 'Hero teaser (short blurb; falls back to the bio)', 'mlsimport' ), 'type' => 'textarea', 'origin' => 'local' ),
+			array( 'key' => 'specialties', 'tab' => 'profile', 'label' => __( 'Specialties', 'mlsimport' ), 'type' => 'textarea', 'origin' => 'local' ),
+			array( 'key' => 'languages', 'tab' => 'profile', 'label' => __( 'Languages', 'mlsimport' ), 'type' => 'text', 'origin' => 'local' ),
+			array( 'key' => 'areasServed', 'tab' => 'profile', 'label' => __( 'Areas Served', 'mlsimport' ), 'type' => 'textarea', 'origin' => 'local' ),
 
 			// Display & internal (operator-set).
 			// Operator-set trust flag. When ticked, the agent's page and the agent block
 			// next to a listing show the "Verified Agent" badge, and it drives the Team
 			// Directory's "Verified agents only" filter and verified-first sort. Stored as
 			// mlsimport_featured — the flag's original name, kept for back-compat.
-			array( 'key' => 'featured', 'tab' => 'display', 'label' => 'Verified agent', 'type' => 'checkbox', 'origin' => 'local' ),
-			array( 'key' => 'admin_note', 'tab' => 'display', 'label' => 'Internal note (staff only)', 'type' => 'textarea', 'origin' => 'local' ),
+			array( 'key' => 'featured', 'tab' => 'display', 'label' => __( 'Verified agent', 'mlsimport' ), 'type' => 'checkbox', 'origin' => 'local' ),
+			array( 'key' => 'admin_note', 'tab' => 'display', 'label' => __( 'Internal note (staff only)', 'mlsimport' ), 'type' => 'textarea', 'origin' => 'local' ),
 		);
 	}
 

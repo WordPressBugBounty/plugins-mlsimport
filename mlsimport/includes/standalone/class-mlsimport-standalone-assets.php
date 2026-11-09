@@ -100,6 +100,9 @@ class Mlsimport_Standalone_Assets {
 			// Style only (Leaflet/JS don't run in the editor); the handle is registered
 			// by the enqueue() call above via ensure_registered().
 			wp_enqueue_style( 'mlsimport-half-map' );
+			// The Home Comparison widget: its rules on top of the Contact Form styles
+			// (listings.css, enqueued above), so the canvas matches the live page.
+			wp_enqueue_style( 'mlsimport-home-comparison', $url . 'public/css/mlsimport-home-comparison.css', array( 'mlsimport-listings' ), $ver );
 		}
 	}
 
@@ -166,6 +169,10 @@ class Mlsimport_Standalone_Assets {
 
 		// Blog Posts block: the post cards, by explicit URL for the same reason.
 		wp_enqueue_style( 'mlsimport-blog-posts-editor', $url . 'public/css/mlsimport-blog-posts.css', array(), $ver );
+
+		// Home Comparison block: its few rules on top of the Contact Form styles
+		// (equal field heights, the message box, the attribution line), by URL.
+		wp_enqueue_style( 'mlsimport-home-comparison-editor', $url . 'public/css/mlsimport-home-comparison.css', array(), $ver );
 
 		// Content Slider block: load Splide + the slider init by EXPLICIT URL (under
 		// editor-only handles) so they reach the block-editor iframe. Handle-only

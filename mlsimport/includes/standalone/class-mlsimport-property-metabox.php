@@ -12,8 +12,8 @@
  * stay in their native WordPress sidebar boxes (decided); this box holds the
  * post-meta / flat-column fields only.
  *
- * The catalog + whitelist + coercion + postal rule are pure (no WordPress, no DB)
- * so they are unit-testable in isolation; register/render/save are thin wrappers.
+ * The catalog + whitelist + coercion + postal rule touch no DB (only __() for
+ * the translatable tab names and labels); register/render/save are thin wrappers.
  *
  * @package Mlsimport
  */
@@ -47,17 +47,17 @@ class Mlsimport_Property_Metabox {
 	 */
 	public static function tabs(): array {
 		return array(
-			'price'     => 'Price & Financial',
-			'interior'  => 'Interior',
-			'exterior'  => 'Exterior',
-			'structure' => 'Structure',
-			'media'     => 'Property Gallery',
-			'utilities' => 'Utilities',
-			'schools'   => 'Schools',
-			'location'  => 'Location',
-			'listing'   => 'Listing Info',
-			'agent'     => 'Agent & Office',
-			'other'     => 'Other Details',
+			'price'     => __( 'Price & Financial', 'mlsimport' ),
+			'interior'  => __( 'Interior', 'mlsimport' ),
+			'exterior'  => __( 'Exterior', 'mlsimport' ),
+			'structure' => __( 'Structure', 'mlsimport' ),
+			'media'     => __( 'Property Gallery', 'mlsimport' ),
+			'utilities' => __( 'Utilities', 'mlsimport' ),
+			'schools'   => __( 'Schools', 'mlsimport' ),
+			'location'  => __( 'Location', 'mlsimport' ),
+			'listing'   => __( 'Listing Info', 'mlsimport' ),
+			'agent'     => __( 'Agent & Office', 'mlsimport' ),
+			'other'     => __( 'Other Details', 'mlsimport' ),
 		);
 	}
 
@@ -100,72 +100,72 @@ class Mlsimport_Property_Metabox {
 	public static function fields(): array {
 		return array(
 			// Price & Financial — list prices plus the HOA/tax financial fields.
-			array( 'key' => 'ListPrice', 'tab' => 'price', 'label' => 'List Price', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'currency', 'tab' => 'price', 'label' => 'Currency', 'type' => 'select', 'origin' => 'local', 'options' => array( 'USD' => 'USD ($)', 'CAD' => 'CAD ($)' ) ),
-			array( 'key' => 'OriginalListPrice', 'tab' => 'price', 'label' => 'Original Price', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'PreviousListPrice', 'tab' => 'price', 'label' => 'Previous Price', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'ClosePrice', 'tab' => 'price', 'label' => 'Sold Price', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'AssociationFee', 'tab' => 'price', 'label' => 'HOA Fee', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'AssociationFeeFrequency', 'tab' => 'price', 'label' => 'HOA Frequency', 'type' => 'select', 'origin' => 'mls', 'options' => array( 'Monthly' => 'Monthly', 'Quarterly' => 'Quarterly', 'Annually' => 'Annually' ) ),
-			array( 'key' => 'TaxAnnualAmount', 'tab' => 'price', 'label' => 'Annual Tax', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'TaxYear', 'tab' => 'price', 'label' => 'Tax Year', 'type' => 'int', 'origin' => 'mls' ),
+			array( 'key' => 'ListPrice', 'tab' => 'price', 'label' => __( 'List Price', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'currency', 'tab' => 'price', 'label' => __( 'Currency', 'mlsimport' ), 'type' => 'select', 'origin' => 'local', 'options' => array( 'USD' => 'USD ($)', 'CAD' => 'CAD ($)' ) ),
+			array( 'key' => 'OriginalListPrice', 'tab' => 'price', 'label' => __( 'Original Price', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'PreviousListPrice', 'tab' => 'price', 'label' => __( 'Previous Price', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'ClosePrice', 'tab' => 'price', 'label' => __( 'Sold Price', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'AssociationFee', 'tab' => 'price', 'label' => __( 'HOA Fee', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'AssociationFeeFrequency', 'tab' => 'price', 'label' => __( 'HOA Frequency', 'mlsimport' ), 'type' => 'select', 'origin' => 'mls', 'options' => array( 'Monthly' => __( 'Monthly', 'mlsimport' ), 'Quarterly' => __( 'Quarterly', 'mlsimport' ), 'Annually' => __( 'Annually', 'mlsimport' ) ) ),
+			array( 'key' => 'TaxAnnualAmount', 'tab' => 'price', 'label' => __( 'Annual Tax', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'TaxYear', 'tab' => 'price', 'label' => __( 'Tax Year', 'mlsimport' ), 'type' => 'int', 'origin' => 'mls' ),
 
 			// Interior — rooms and living space (RESO interior group).
-			array( 'key' => 'BedroomsTotal', 'tab' => 'interior', 'label' => 'Bedrooms', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'BathroomsTotalDecimal', 'tab' => 'interior', 'label' => 'Bathrooms (total)', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'BathroomsFull', 'tab' => 'interior', 'label' => 'Full Baths', 'type' => 'int', 'origin' => 'mls' ),
-			array( 'key' => 'BathroomsHalf', 'tab' => 'interior', 'label' => 'Half Baths', 'type' => 'int', 'origin' => 'mls' ),
-			array( 'key' => 'LivingArea', 'tab' => 'interior', 'label' => 'Living Area', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'LivingAreaUnits', 'tab' => 'interior', 'label' => 'Area Units', 'type' => 'select', 'origin' => 'mls', 'options' => array( 'Square Feet' => 'Square Feet', 'Square Meters' => 'Square Meters' ) ),
+			array( 'key' => 'BedroomsTotal', 'tab' => 'interior', 'label' => __( 'Bedrooms', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'BathroomsTotalDecimal', 'tab' => 'interior', 'label' => __( 'Bathrooms (total)', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'BathroomsFull', 'tab' => 'interior', 'label' => __( 'Full Baths', 'mlsimport' ), 'type' => 'int', 'origin' => 'mls' ),
+			array( 'key' => 'BathroomsHalf', 'tab' => 'interior', 'label' => __( 'Half Baths', 'mlsimport' ), 'type' => 'int', 'origin' => 'mls' ),
+			array( 'key' => 'LivingArea', 'tab' => 'interior', 'label' => __( 'Living Area', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'LivingAreaUnits', 'tab' => 'interior', 'label' => __( 'Area Units', 'mlsimport' ), 'type' => 'select', 'origin' => 'mls', 'options' => array( 'Square Feet' => __( 'Square Feet', 'mlsimport' ), 'Square Meters' => __( 'Square Meters', 'mlsimport' ) ) ),
 
 			// Exterior — lot and parking (RESO exterior group).
-			array( 'key' => 'LotSizeSquareFeet', 'tab' => 'exterior', 'label' => 'Lot Size (sq ft)', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'LotSizeAcres', 'tab' => 'exterior', 'label' => 'Lot Size (acres)', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'GarageSpaces', 'tab' => 'exterior', 'label' => 'Garage Spaces', 'type' => 'int', 'origin' => 'mls' ),
+			array( 'key' => 'LotSizeSquareFeet', 'tab' => 'exterior', 'label' => __( 'Lot Size (sq ft)', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'LotSizeAcres', 'tab' => 'exterior', 'label' => __( 'Lot Size (acres)', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'GarageSpaces', 'tab' => 'exterior', 'label' => __( 'Garage Spaces', 'mlsimport' ), 'type' => 'int', 'origin' => 'mls' ),
 
 			// Structure — the building itself (RESO structure group).
-			array( 'key' => 'YearBuilt', 'tab' => 'structure', 'label' => 'Year Built', 'type' => 'int', 'origin' => 'mls' ),
-			array( 'key' => 'StoriesTotal', 'tab' => 'structure', 'label' => 'Stories', 'type' => 'int', 'origin' => 'mls' ),
+			array( 'key' => 'YearBuilt', 'tab' => 'structure', 'label' => __( 'Year Built', 'mlsimport' ), 'type' => 'int', 'origin' => 'mls' ),
+			array( 'key' => 'StoriesTotal', 'tab' => 'structure', 'label' => __( 'Stories', 'mlsimport' ), 'type' => 'int', 'origin' => 'mls' ),
 
 			// Property Gallery — the published-photos cap; the photo strip renders below.
-			array( 'key' => 'PhotosCount', 'tab' => 'media', 'label' => 'Photos Count', 'type' => 'int', 'origin' => 'mls' ),
+			array( 'key' => 'PhotosCount', 'tab' => 'media', 'label' => __( 'Photos Count', 'mlsimport' ), 'type' => 'int', 'origin' => 'mls' ),
 
 			// Location — address parts and coordinates (covers the Map section's data).
-			array( 'key' => 'StreetNumber', 'tab' => 'location', 'label' => 'Street Number', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'StreetName', 'tab' => 'location', 'label' => 'Street Name', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'UnitNumber', 'tab' => 'location', 'label' => 'Unit Number', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'UnparsedAddress', 'tab' => 'location', 'label' => 'Full Address', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'Latitude', 'tab' => 'location', 'label' => 'Latitude', 'type' => 'number', 'origin' => 'mls' ),
-			array( 'key' => 'Longitude', 'tab' => 'location', 'label' => 'Longitude', 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'StreetNumber', 'tab' => 'location', 'label' => __( 'Street Number', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'StreetName', 'tab' => 'location', 'label' => __( 'Street Name', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'UnitNumber', 'tab' => 'location', 'label' => __( 'Unit Number', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'UnparsedAddress', 'tab' => 'location', 'label' => __( 'Full Address', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'Latitude', 'tab' => 'location', 'label' => __( 'Latitude', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
+			array( 'key' => 'Longitude', 'tab' => 'location', 'label' => __( 'Longitude', 'mlsimport' ), 'type' => 'number', 'origin' => 'mls' ),
 
 			// Listing Info — MLS identifiers, status and the listing dates.
-			array( 'key' => 'ListingId', 'tab' => 'listing', 'label' => 'MLS Number', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListingKey', 'tab' => 'listing', 'label' => 'Listing Key', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'MlsStatus', 'tab' => 'listing', 'label' => 'MLS Status (raw)', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'DaysOnMarket', 'tab' => 'listing', 'label' => 'Days on Market', 'type' => 'int', 'origin' => 'mls' ),
-			array( 'key' => 'ListingContractDate', 'tab' => 'listing', 'label' => 'Listing Date', 'type' => 'date', 'origin' => 'mls' ),
-			array( 'key' => 'OnMarketDate', 'tab' => 'listing', 'label' => 'On-Market Date', 'type' => 'date', 'origin' => 'mls' ),
-			array( 'key' => 'CloseDate', 'tab' => 'listing', 'label' => 'Close Date', 'type' => 'date', 'origin' => 'mls' ),
-			array( 'key' => 'ModificationTimestamp', 'tab' => 'listing', 'label' => 'Last Updated', 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListingId', 'tab' => 'listing', 'label' => __( 'MLS Number', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListingKey', 'tab' => 'listing', 'label' => __( 'Listing Key', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'MlsStatus', 'tab' => 'listing', 'label' => __( 'MLS Status (raw)', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'DaysOnMarket', 'tab' => 'listing', 'label' => __( 'Days on Market', 'mlsimport' ), 'type' => 'int', 'origin' => 'mls' ),
+			array( 'key' => 'ListingContractDate', 'tab' => 'listing', 'label' => __( 'Listing Date', 'mlsimport' ), 'type' => 'date', 'origin' => 'mls' ),
+			array( 'key' => 'OnMarketDate', 'tab' => 'listing', 'label' => __( 'On-Market Date', 'mlsimport' ), 'type' => 'date', 'origin' => 'mls' ),
+			array( 'key' => 'CloseDate', 'tab' => 'listing', 'label' => __( 'Close Date', 'mlsimport' ), 'type' => 'date', 'origin' => 'mls' ),
+			array( 'key' => 'ModificationTimestamp', 'tab' => 'listing', 'label' => __( 'Last Updated', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
 
 			// Agent & Office — the MLS feed's attribution; the Lead Agent picker
 			// (who actually receives enquiries) renders above these on the same tab.
-			array( 'key' => 'ListAgentFullName', 'tab' => 'agent', 'label' => 'Agent Name', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListAgentEmail', 'tab' => 'agent', 'label' => 'Agent Email', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListAgentPreferredPhone', 'tab' => 'agent', 'label' => 'Agent Phone', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListAgentMlsId', 'tab' => 'agent', 'label' => 'Agent MLS ID', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListOfficeName', 'tab' => 'agent', 'label' => 'Office Name', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'ListOfficePhone', 'tab' => 'agent', 'label' => 'Office Phone', 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentFullName', 'tab' => 'agent', 'label' => __( 'Agent Name', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentEmail', 'tab' => 'agent', 'label' => __( 'Agent Email', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentPreferredPhone', 'tab' => 'agent', 'label' => __( 'Agent Phone', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListAgentMlsId', 'tab' => 'agent', 'label' => __( 'Agent MLS ID', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListOfficeName', 'tab' => 'agent', 'label' => __( 'Office Name', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'ListOfficePhone', 'tab' => 'agent', 'label' => __( 'Office Phone', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
 
 			// Other Details — fields with no front-end section of their own: the
 			// media URLs and the plugin's local display/compliance flags.
-			array( 'key' => 'virtual_tour', 'tab' => 'other', 'label' => 'Virtual Tour URL', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'VideoURL', 'tab' => 'other', 'label' => 'Video URL', 'type' => 'text', 'origin' => 'mls' ),
-			array( 'key' => 'idx_display', 'tab' => 'other', 'label' => 'Show on website (IDX)', 'type' => 'checkbox', 'origin' => 'local' ),
-			array( 'key' => 'show_address', 'tab' => 'other', 'label' => 'Show street address', 'type' => 'checkbox', 'origin' => 'local' ),
-			array( 'key' => 'featured', 'tab' => 'other', 'label' => 'Featured listing', 'type' => 'checkbox', 'origin' => 'local' ),
-			array( 'key' => 'admin_note', 'tab' => 'other', 'label' => 'Internal note (staff only)', 'type' => 'textarea', 'origin' => 'local' ),
-			array( 'key' => 'attribution', 'tab' => 'other', 'label' => 'MLS / REALTOR attribution & disclaimer', 'type' => 'textarea', 'origin' => 'mls' ),
+			array( 'key' => 'virtual_tour', 'tab' => 'other', 'label' => __( 'Virtual Tour URL', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'VideoURL', 'tab' => 'other', 'label' => __( 'Video URL', 'mlsimport' ), 'type' => 'text', 'origin' => 'mls' ),
+			array( 'key' => 'idx_display', 'tab' => 'other', 'label' => __( 'Show on website (IDX)', 'mlsimport' ), 'type' => 'checkbox', 'origin' => 'local' ),
+			array( 'key' => 'show_address', 'tab' => 'other', 'label' => __( 'Show street address', 'mlsimport' ), 'type' => 'checkbox', 'origin' => 'local' ),
+			array( 'key' => 'featured', 'tab' => 'other', 'label' => __( 'Featured listing', 'mlsimport' ), 'type' => 'checkbox', 'origin' => 'local' ),
+			array( 'key' => 'admin_note', 'tab' => 'other', 'label' => __( 'Internal note (staff only)', 'mlsimport' ), 'type' => 'textarea', 'origin' => 'local' ),
+			array( 'key' => 'attribution', 'tab' => 'other', 'label' => __( 'MLS / REALTOR attribution & disclaimer', 'mlsimport' ), 'type' => 'textarea', 'origin' => 'mls' ),
 		);
 	}
 

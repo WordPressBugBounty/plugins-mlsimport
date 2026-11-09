@@ -1,6 +1,7 @@
 /**
  * MLSImport standalone (theme_id 990) front-end styles.
  * Self-contained BEM. Disable with:
+ * Term archives use a responsive image-backed hero, then description and listings.
  *   add_filter( 'mlsimport_standalone_styles', '__return_false' );
  */
 
@@ -40,6 +41,52 @@
 	   than the theme's entry markup, so nothing else has a say in it. */
 	padding: 48px 30px 64px;
 }
+
+/* Term archive header: the image is decorative and fills the hero as a background.
+   A dark overlay maintains title contrast; long term names wrap on small screens. */
+.mlsimport-term-hero {
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	place-items: center;
+	min-height: clamp(220px, 32vw, 420px);
+	box-sizing: border-box;
+	padding: 48px 24px;
+	margin-bottom: 36px;
+	overflow: hidden;
+	background: #263442;
+}
+.mlsimport-term-hero > .mlsimport-term-hero__image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+	z-index: -2;
+}
+.mlsimport-term-hero::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: rgba(0, 0, 0, .45);
+	z-index: -1;
+}
+.mlsimport-term-hero .mlsimport-term-hero__title {
+	margin: 0;
+	color: #fff;
+	font-size: clamp(32px, 5vw, 64px);
+	line-height: 1.15;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+.mlsimport-term-description {
+	margin-bottom: 40px;
+	overflow-wrap: anywhere;
+}
+.mlsimport-term-description > :first-child { margin-top: 0; }
+.mlsimport-term-description > :last-child { margin-bottom: 0; }
+.mlsimport-term-description img { max-width: 100%; height: auto; }
 
 .mlsimport-listings {
 	display: grid;
@@ -237,8 +284,7 @@
 .mlsimport-search__submit,
 .mlsimport-search__submit:hover,
 .mlsimport-search__submit:focus {
-	/* Same 40px box as the fields it sits beside. Keeps its own 14px/600 type —
-	   it's the primary action, not another input, so it should read heavier. */
+	/* Same 40px box as the fields it sits beside. */
 	box-sizing: border-box;
 	min-height: 40px;
 	padding: 10px 14px;
@@ -249,7 +295,6 @@
 	font-family: inherit;
 	font-size: 14px;
 	line-height: 1.2;
-	font-weight: 600;
 	cursor: pointer;
 }
 
@@ -311,6 +356,13 @@
 
 .mlsimport-interest.is-enhanced > select {
 	display: none;
+}
+
+/* Trim the label to the capital letters and the baseline, so the text centers on
+   the letters themselves in any font (Prata draws low in its line box), the same
+   way the consent row does. */
+.mlsimport-interest__label {
+	text-box: trim-both cap alphabetic;
 }
 
 .mlsimport-results__sort-control .mlsimport-interest__trigger,
@@ -1097,6 +1149,9 @@ a.mlsimport-pager__btn:hover {
 .mlsimport-search-form__field select,
 .mlsimport-contact-form__field input:not([type="checkbox"]):not([type="radio"]),
 .mlsimport-contact-form__field select,
+.mlsimport-contact-form__field .mlsimport-interest__trigger,
+.mlsimport-contact-form__field .mlsimport-interest__trigger:hover,
+.mlsimport-contact-form__field .mlsimport-interest__trigger:focus,
 .mlsimport-contact-form__field textarea {
 	padding: 9px 11px;
 	border: 1px solid var(--mli-border, #e2e2e2);
@@ -1111,6 +1166,17 @@ a.mlsimport-pager__btn:hover {
 .mlsimport-search-form__field select {
 	box-sizing: border-box;
 	min-height: 40px;
+}
+/* Contact form: single-line fields and the submit button share one 40px default.
+   min-height, so a form's Style padding or font size can still grow them; the
+   line-height keeps padding plus a 14px line inside 40px (it drew 41px). */
+.mlsimport-contact-form__field input:not([type="checkbox"]):not([type="radio"]),
+.mlsimport-contact-form__field select,
+.mlsimport-contact-form__field .mlsimport-interest__trigger,
+.mlsimport-contact-form__submit {
+	box-sizing: border-box;
+	min-height: 40px;
+	line-height: 1.4;
 }
 .mlsimport-contact-form__field {
 	grid-column: span 12;
@@ -1169,6 +1235,13 @@ a.mlsimport-pager__btn:hover {
 	line-height: 1.2;
 	cursor: pointer;
 }
+/* The form class in front lifts the resting corners over a theme's `button`
+   radius (an Elementor kit sets 0px), so the button has the fields' 6px corners
+   at rest too, not only on hover where the :hover selector already wins. */
+.mlsimport-search-form .mlsimport-search-form__submit,
+.mlsimport-contact-form .mlsimport-contact-form__submit {
+	border-radius: 6px;
+}
 /* The search button fills its grid cell — the cell's width IS the button's width,
    which is what the per-field "Width" setting is for. */
 /* 40px is the height of the multiselect control (.mlsimport-ms__control), which
@@ -1187,7 +1260,8 @@ a.mlsimport-pager__btn:hover {
 .mlsimport-search-form__submit {
 	transition: filter 0.2s ease;
 }
-.mlsimport-search-form__submit:hover {
+.mlsimport-search-form__submit:hover,
+.mlsimport-contact-form__submit:hover {
 	filter: brightness(0.95);
 }
 .mlsimport-search-form__submit--small {
@@ -1331,8 +1405,13 @@ a.mlsimport-pager__btn:hover {
 }
 .mlsimport-contact-form__consent .mlsimport-property-lead-form__consent {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	gap: 8px;
+}
+/* Trim the text box to the capital letters and the baseline, so the checkbox
+   centers on the letters themselves in any font (#388). */
+.mlsimport-contact-form__consent .mlsimport-property-lead-form__consent span {
+	text-box: trim-both cap alphabetic;
 }
 .mlsimport-contact-form__message {
 	grid-column: 1 / -1;

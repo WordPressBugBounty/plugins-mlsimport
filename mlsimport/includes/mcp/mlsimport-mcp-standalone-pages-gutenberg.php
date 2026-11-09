@@ -8,7 +8,7 @@
  * mlsimport/<slug with dashes> whose slug is a registered page block. This
  * file walks that list, in page order, counting only the plugin's blocks, so
  * a "position" (1 is the first plugin block on the page) means the same to
- * page-blocks, update-page-block and remove-page-block. A change is written
+ * design-read (action page-blocks), design-change (action update-page-block) and standalone-delete (action remove-page-block). A change is written
  * back by serializing the walked list again, the markup the editor saves.
  *
  * Public interface:

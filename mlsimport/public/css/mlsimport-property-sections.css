@@ -5,6 +5,8 @@
  * Each section is a self-contained block: the THEME TOKENS below are declared on
  * :root so every section/Gutenberg block — placed anywhere on the page —
  * inherits the same design.
+ * Shared map pins use a separate saved colour for Featured listings, including
+ * their arrow and hover state; ordinary pins and cluster bubbles retain theirs.
  */
 
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
@@ -1327,6 +1329,21 @@ nav.mlsimport-property-subnav::-webkit-scrollbar {
 .mlsimport-map-pin:hover::after,
 .mlsimport-map-pin:focus::after {
 	border-top-color: var(--mlsimport-accent);
+}
+
+/* Featured individual pins retain their configured colour on hover/focus.
+ * The arrow shares the background token so it never remains white. */
+.mlsimport-map-pin--featured,
+.mlsimport-map-pin--featured:hover,
+.mlsimport-map-pin--featured:focus {
+	background: var(--mlsimport-featured-pin, #1f2937);
+	border-color: var(--mlsimport-featured-pin, #1f2937);
+	color: #fff;
+}
+.mlsimport-map-pin--featured::after,
+.mlsimport-map-pin--featured:hover::after,
+.mlsimport-map-pin--featured:focus::after {
+	border-top-color: var(--mlsimport-featured-pin, #1f2937);
 }
 
 /* --- Cluster bubble (server-side clustering) ------------------------------ */

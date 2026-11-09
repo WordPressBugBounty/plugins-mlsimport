@@ -2,7 +2,7 @@
 /**
  * AI tools (MCP), Elementor sites: read a page's whole Elementor document.
  *
- * The plugin's page-block tools (page-blocks, update-page-block ...) see
+ * The plugin's page-block tools (design-read (action page-blocks), design-change (action update-page-block) ...) see
  * only the plugin's own widgets. The tools of this folder's Elementor files
  * see the whole document: every container, section, column and widget, so
  * the AI can build a hero section, put the search form inside it and style
@@ -18,12 +18,12 @@
  * its meta and drops the page's CSS file, rebuilt on the next visit.
  *
  * Public interface:
- *   mlsimport_mcp_elementor_tools()                    the tools of this file
+ *   mlsimport_mcp_elementor_read_actions()                    the actions of this file
  *   mlsimport_mcp_elementor_document_of( $input )         the page's document, or the refusal
  *   mlsimport_mcp_elementor_flat( $elements )          the tree as a flat list
  *   mlsimport_mcp_elementor_page_answer( $document )   the answer of the read tools
  *   mlsimport_mcp_elementor_commit( $document, $elements ) save a changed tree through Elementor
- *   mlsimport_mcp_get_elementor_page( $input )         tool: get-elementor-page
+ *   mlsimport_mcp_get_elementor_page( $input )         tool: elementor-read (action page)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -34,23 +34,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The AI tools of this file (reading an Elementor page), as the tool list
- * expects them.
+ * The actions of this file (reading an Elementor page), as
+ * mlsimport_mcp_elementor_actions() expects them.
  *
  * Each entry: label, description, input, required, callback, changes. See
  * mlsimport_mcp_ability_definitions() in mlsimport-mcp-abilities.php.
  *
- * @return array<string, array<string, mixed>> Tools keyed by tool name.
+ * @return array<string, array<string, mixed>> Actions keyed by action name.
  */
-function mlsimport_mcp_elementor_tools(): array {
+function mlsimport_mcp_elementor_read_actions(): array {
 	return array(
-		'get-elementor-page' => array(
+		'page' => array(
 			'label'       => 'Read an Elementor page',
-			'description' => 'Reads the whole Elementor document of a page: every container, section, column and widget in page order, each with its id, type, widget, settings, parent and position among its siblings, plus the page template, hide_title and the page settings. Use it before add-elementor-element, update-elementor-element, move-elementor-element or remove-elementor-element: they target elements by id.',
+			'description' => 'Reads the whole Elementor document of a page: every container, section, column and widget in page order, each with its id, type, widget, settings, parent and position among its siblings, plus the page template, hide_title and the page settings. Use it before elementor-change (action add), elementor-change (action update), elementor-change (action move) or reelementor-change (action move): they target elements by id.',
 			'input'       => array(
 				'page_id' => array(
 					'type'        => 'integer',
-					'description' => 'The id of the page (list-pages).',
+					'description' => 'The id of the page (site-read (action list-pages)).',
 				),
 			),
 			'required'    => array( 'page_id' ),
@@ -66,7 +66,7 @@ function mlsimport_mcp_elementor_tools(): array {
  * Step by step:
  * 1. The page must exist (mlsimport_mcp_page()).
  * 2. The page must be built with Elementor: the editor marks it on its first
- *    save, create-page (builder elementor) marks it too.
+ *    save, design-change (action create-page) (builder elementor) marks it too.
  *
  * @param array $input The tool input (page_id).
  * @return \Elementor\Core\Base\Document|WP_Error The document, or the refusal.
@@ -79,7 +79,7 @@ function mlsimport_mcp_elementor_document_of( array $input ) {
 	if ( ! mlsimport_mcp_elementor_page( (int) $page->ID ) ) {
 		return new WP_Error(
 			'mlsimport_page_not_elementor',
-			__( 'This page is not built with Elementor. Open it with Elementor once (Edit with Elementor), or on a standalone site create one with create-page and builder elementor.', 'mlsimport' )
+			__( 'This page is not built with Elementor. Open it with Elementor once (Edit with Elementor), or on a standalone site create one with design-change (action create-page) and builder elementor.', 'mlsimport' )
 		);
 	}
 	return \Elementor\Plugin::instance()->documents->get( (int) $page->ID );
@@ -165,7 +165,7 @@ function mlsimport_mcp_elementor_commit( $document, array $elements ) {
 }
 
 /**
- * Tool get-elementor-page: the whole Elementor document of a page.
+ * Tool elementor-read (action page): the whole Elementor document of a page.
  *
  * @param array $input The tool input (page_id).
  * @return array|WP_Error The page, its settings and its elements, or the refusal.

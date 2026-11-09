@@ -3,8 +3,8 @@
  * AI tools (MCP): blog posts (Posts in wp-admin).
  *
  * These tools work on every site: they read and write plain WordPress posts,
- * the ones Posts -> All Posts lists and a blog row shows. list-posts gives
- * the post_id the other tools need; create-post and update-post take the
+ * the ones Posts -> All Posts lists and a blog row shows. site-read (action list-posts) gives
+ * the post_id the other tools need; content-change (action create-post) and content-change (action update-post) take the
  * same fields (title, HTML content, excerpt, status with an optional date,
  * featured image, categories, tags), checked in mlsimport-mcp-posts-fields.php.
  * Deleting and the categories are in mlsimport-mcp-posts-manage.php.
@@ -12,15 +12,15 @@
  * How a post is described to the AI (mlsimport_mcp_post_summary()):
  *   post_id, title, status (draft, publish, future = scheduled, pending,
  *   private, trash), date (site time), url, featured_image (an image as
- *   list-media shows it, or null), categories and tags (names).
+ *   site-read (action list-media) shows it, or null), categories and tags (names).
  *
  * Public interface:
- *   mlsimport_mcp_post_tools()                the tools of this file
+ *   mlsimport_mcp_post_actions()                the tools of this file
  *   mlsimport_mcp_post( $input )              the post of post_id, or the refusal
  *   mlsimport_mcp_post_summary( $post )       one post, as the tools answer it
- *   mlsimport_mcp_list_posts( $input )        tool: list-posts
- *   mlsimport_mcp_create_post( $input )       tool: create-post
- *   mlsimport_mcp_update_post( $input )       tool: update-post
+ *   mlsimport_mcp_list_posts( $input )        tool: site-read (action list-posts)
+ *   mlsimport_mcp_create_post( $input )       tool: content-change (action create-post)
+ *   mlsimport_mcp_update_post( $input )       tool: content-change (action update-post)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -30,11 +30,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** How many posts one list-posts answer holds. */
+/** How many posts one site-read (action list-posts) answer holds. */
 const MLSIMPORT_MCP_POSTS_PER_PAGE = 50;
 
 /**
- * The inputs create-post and update-post share.
+ * The inputs content-change (action create-post) and content-change (action update-post) share.
  *
  * @return array<string, array<string, mixed>> JSON-schema properties.
  */
@@ -60,12 +60,12 @@ function mlsimport_mcp_post_fields_input(): array {
 		),
 		'featured_image_id' => array(
 			'type'        => 'integer',
-			'description' => 'The featured image: an id from list-media or upload-media. 0 removes it.',
+			'description' => 'The featured image: an id from site-read (action list-media) or content-change (action upload-media). 0 removes it.',
 		),
 		'categories'        => array(
 			'type'        => 'array',
 			'items'       => array( 'type' => 'string' ),
-			'description' => 'Category names, slugs or ids from list-categories. Replaces the post\'s categories.',
+			'description' => 'Category names, slugs or ids from site-read (action list-categories). Replaces the post\'s categories.',
 		),
 		'tags'              => array(
 			'type'        => 'array',
@@ -80,7 +80,7 @@ function mlsimport_mcp_post_fields_input(): array {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_post_tools(): array {
+function mlsimport_mcp_post_actions(): array {
 	return array(
 		'list-posts'  => array(
 			'label'       => 'List the blog posts',
@@ -93,7 +93,7 @@ function mlsimport_mcp_post_tools(): array {
 				),
 				'category' => array(
 					'type'        => 'string',
-					'description' => 'A category name, slug or id from list-categories.',
+					'description' => 'A category name, slug or id from site-read (action list-categories).',
 				),
 				'page'     => array(
 					'type'        => 'integer',
@@ -106,7 +106,7 @@ function mlsimport_mcp_post_tools(): array {
 		),
 		'create-post' => array(
 			'label'       => 'Create a blog post',
-			'description' => 'Creates a blog post with a title, HTML content, excerpt, status (draft unless you say publish, private or scheduled with a date), a featured image from list-media, categories from list-categories and tags. Answers with the post as list-posts shows it.',
+			'description' => 'Creates a blog post with a title, HTML content, excerpt, status (draft unless you say publish, private or scheduled with a date), a featured image from site-read (action list-media), categories from site-read (action list-categories) and tags. Answers with the post as site-read (action list-posts) shows it.',
 			'input'       => mlsimport_mcp_post_fields_input(),
 			'required'    => array( 'title' ),
 			'callback'    => 'mlsimport_mcp_create_post',
@@ -114,7 +114,7 @@ function mlsimport_mcp_post_tools(): array {
 		),
 		'update-post' => array(
 			'label'       => 'Change a blog post',
-			'description' => 'Changes one post from list-posts. Only the fields you send change: title, content, excerpt, status (with date for scheduled), featured_image_id (0 removes it), categories, tags. Answers with the post as list-posts shows it.',
+			'description' => 'Changes one post from site-read (action list-posts). Only the fields you send change: title, content, excerpt, status (with date for scheduled), featured_image_id (0 removes it), categories, tags. Answers with the post as site-read (action list-posts) shows it.',
 			'input'       => array( 'post_id' => array( 'type' => 'integer' ) ) + mlsimport_mcp_post_fields_input(),
 			'required'    => array( 'post_id' ),
 			'callback'    => 'mlsimport_mcp_update_post',
@@ -132,7 +132,7 @@ function mlsimport_mcp_post_tools(): array {
 function mlsimport_mcp_post( array $input ) {
 	$post = get_post( (int) ( $input['post_id'] ?? 0 ) );
 	if ( ! $post || 'post' !== $post->post_type ) {
-		return new WP_Error( 'mlsimport_post_unknown', __( 'There is no blog post with that id. list-posts shows the posts and their ids.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_post_unknown', __( 'There is no blog post with that id. site-read (action list-posts) shows the posts and their ids.', 'mlsimport' ) );
 	}
 	return $post;
 }
@@ -161,7 +161,7 @@ function mlsimport_mcp_post_summary( $post ): array {
 }
 
 /**
- * Tool list-posts: the posts, newest first, 50 at a time.
+ * Tool site-read (action list-posts): the posts, newest first, 50 at a time.
  *
  * Step by step:
  * 1. Read the posts the way Posts -> All Posts does: by date, the asked
@@ -206,12 +206,12 @@ function mlsimport_mcp_list_posts( array $input ): array {
 }
 
 /**
- * Tool create-post: a new blog post.
+ * Tool content-change (action create-post): a new blog post.
  *
  * Step by step:
  * 1. Check the fields; a post starts as a draft unless a status is sent.
  * 2. Insert the post the way the editor does (wp_insert_post with slashed data).
- * 3. Answer with the post as list-posts shows it.
+ * 3. Answer with the post as site-read (action list-posts) shows it.
  *
  * @param array $input title, content, excerpt, status, date, featured_image_id, categories, tags.
  * @return array|WP_Error The post, or the refusal.
@@ -239,9 +239,9 @@ function mlsimport_mcp_create_post( array $input ) {
 }
 
 /**
- * Tool update-post: change the sent fields of one post.
+ * Tool content-change (action update-post): change the sent fields of one post.
  *
- * @param array $input post_id plus the fields of create-post.
+ * @param array $input post_id plus the fields of content-change (action create-post).
  * @return array|WP_Error The post, or the refusal.
  */
 function mlsimport_mcp_update_post( array $input ) {

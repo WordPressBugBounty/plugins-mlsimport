@@ -4,9 +4,9 @@
  *
  * Each function here is the body of one AI tool. A tool is a thin wrapper
  * around the code of the Listing Changes page (wp-admin):
- *   - listing-changes reads Mlsimport_Listing_Events::query(), the query the
+ *   - import-read (action listing-changes) reads Mlsimport_Listing_Events::query(), the query the
  *     Listing Changes table uses.
- *   - listing-history reads Mlsimport_Listing_Events::for_listing().
+ *   - import-read (action listing-history) reads Mlsimport_Listing_Events::for_listing().
  *
  * Event times are stored in UTC and reported in the site's time zone, as the
  * wp-admin table shows them.
@@ -14,10 +14,10 @@
  * The daily email's settings live in mlsimport-mcp-notifications.php.
  *
  * Public interface:
- *   mlsimport_mcp_event_tools()                           the tools of this file
+ *   mlsimport_mcp_event_actions()                           the tools of this file
  *   mlsimport_mcp_event_row( $row )                       one event as a tool reports it
- *   mlsimport_mcp_listing_changes( $input )               tool: listing-changes
- *   mlsimport_mcp_listing_history( $input )               tool: listing-history
+ *   mlsimport_mcp_listing_changes( $input )               tool: import-read (action listing-changes)
+ *   mlsimport_mcp_listing_history( $input )               tool: import-read (action listing-history)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -35,11 +35,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_event_tools(): array {
+function mlsimport_mcp_event_actions(): array {
 	$text   = array( 'type' => 'string' );
 	$mls_id = array(
 		'type'        => 'integer',
-		'description' => 'The MLS id of one of the site\'s MLS Connections, from list-mls-connections.',
+		'description' => 'The MLS id of one of the site\'s MLS Connections, from mls-read (action list-mls-connections).',
 	);
 	$day    = array(
 		'type'        => 'string',
@@ -76,7 +76,7 @@ function mlsimport_mcp_event_tools(): array {
 		),
 		'listing-history'              => array(
 			'label'       => 'History of one listing',
-			'description' => 'Reads every recorded change of one listing, newest first. Needs the MLS id and the ListingKey; both are in the rows of listing-changes.',
+			'description' => 'Reads every recorded change of one listing, newest first. Needs the MLS id and the ListingKey; both are in the rows of import-read (action listing-changes).',
 			'input'       => array(
 				'mls_id'      => $mls_id,
 				'listing_key' => $text,
@@ -109,7 +109,7 @@ function mlsimport_mcp_event_row( array $row ): array {
 }
 
 /**
- * Tool listing-changes: one page of Listing Changes.
+ * Tool import-read (action listing-changes): one page of Listing Changes.
  *
  * @param array $input event_type, task_id, search, date_from, date_to, page.
  * @return array The total, the page and the rows.
@@ -138,7 +138,7 @@ function mlsimport_mcp_listing_changes( array $input ): array {
 }
 
 /**
- * Tool listing-history: every recorded change of one listing.
+ * Tool import-read (action listing-history): every recorded change of one listing.
  *
  * @param array $input {
  *     @type int    $mls_id      The MLS Connection the listing came from.

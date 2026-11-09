@@ -82,6 +82,14 @@ final class Mlsimport_Listing_Event_Facts {
 			return self::text( $meta[ $key ] ?? '' );
 		};
 
+		// Price and zip: read the RESO value first, then apply the theme-key
+		// fallback. Kept as two statements on purpose: one closure call nested
+		// directly inside another with a quoted word as its argument is the
+		// text shape host malware scanners quarantine as a base64 backdoor
+		// (GitHub #381, guarded by SecurityStage1HostScannerPatternsTest).
+		$zip   = $read( 'PostalCode' );
+		$price = $read( 'ListPrice' );
+
 		// Step 2: address parts prepared by the SaaS win when present.
 		$city    = '' !== $read( 'City' ) ? $read( 'City' ) : self::text( $property['adr_city'] ?? '' );
 		$type    = '' !== $read( 'PropertyType' ) ? $read( 'PropertyType' ) : self::text( $property['adr_type'] ?? '' );
@@ -109,9 +117,9 @@ final class Mlsimport_Listing_Event_Facts {
 		return array(
 			'city'          => $city,
 			'neighborhood'  => $read( 'SubdivisionName' ),
-			'zip'           => $or_theme( $read( 'PostalCode' ), 'zip' ),
+			'zip'           => $or_theme( $zip, 'zip' ),
 			'property_type' => $type,
-			'price'         => $or_theme( $read( 'ListPrice' ), 'price' ),
+			'price'         => $or_theme( $price, 'price' ),
 			'status'        => $status,
 			'address'       => $address,
 			'agent'         => $read( 'ListAgentKey' ),

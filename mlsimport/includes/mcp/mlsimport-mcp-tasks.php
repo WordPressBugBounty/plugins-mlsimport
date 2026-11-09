@@ -16,8 +16,8 @@
  * rule lives in mlsimport_mcp_match_filter_values() (mlsimport-mcp-task-write.php).
  *
  * Public interface:
- *   mlsimport_mcp_task_tools()   the tools of this file
- *   mlsimport_mcp_create_task( $input )   tool: create-task
+ *   mlsimport_mcp_task_actions()   the tools of this file
+ *   mlsimport_mcp_create_task( $input )   tool: import-change (action create-task)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -35,7 +35,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_task_tools(): array {
+function mlsimport_mcp_task_actions(): array {
 	$text    = array( 'type' => 'string' );
 	$integer = array( 'type' => 'integer' );
 	$strings = array(
@@ -46,14 +46,14 @@ function mlsimport_mcp_task_tools(): array {
 	return array(
 		'create-task' => array(
 			'label'       => 'Create an import task',
-			'description' => 'Creates an import task: which listings to import. Needs an MLS connection (add-mls-connection). When the site has more than one MLS connection, mls_id is required: ask the client which MLS, never guess. Every filter of the task can be set here in filters, keyed by the names from list-filter-values (StandardStatus, PropertySubType, PostalCode ...); cities and property_types are shortcuts for the City and PropertyType filters. Values must be ones that MLS has.',
+			'description' => 'Creates an import task: which listings to import. Needs an MLS connection (mls-change (action add-mls-connection)). When the site has more than one MLS connection, mls_id is required: ask the client which MLS, never guess. Every filter of the task can be set here in filters, keyed by the names from import-read (action list-filter-values) (StandardStatus, PropertySubType, PostalCode ...); cities and property_types are shortcuts for the City and PropertyType filters. Values must be ones that MLS has.',
 			'input'       => array(
 				'title'          => $text,
 				'cities'         => $strings,
 				'property_types' => $strings,
 				'filters'        => array(
 					'type'                 => 'object',
-					'description'          => 'Filters to set, keyed by the names from list-filter-values. A pick-list filter takes a list of values, a text filter takes text.',
+					'description'          => 'Filters to set, keyed by the names from import-read (action list-filter-values). A pick-list filter takes a list of values, a text filter takes text.',
 					'additionalProperties' => true,
 				),
 				'select_all'     => array(
@@ -70,7 +70,7 @@ function mlsimport_mcp_task_tools(): array {
 				'mls_id'         => $integer,
 				'agent_id'       => array(
 					'type'        => 'integer',
-					'description' => 'The agent (post id) the imported listings are assigned to; 0 for none. On a standalone site the ids come from list-agents.',
+					'description' => 'The agent (post id) the imported listings are assigned to; 0 for none. On a standalone site the ids come from people-read (action list-agents).',
 				),
 				'user_id'        => array(
 					'type'        => 'integer',
@@ -107,7 +107,7 @@ function mlsimport_mcp_task_people_input( array $input ) {
 			return new WP_Error(
 				'mlsimport_agent_unknown',
 				/* translators: %d: the agent id sent. */
-				sprintf( __( 'There is no published agent with the id %d. On a standalone site list-agents has the ids.', 'mlsimport' ), $agent_id )
+				sprintf( __( 'There is no published agent with the id %d. On a standalone site people-read (action list-agents) has the ids.', 'mlsimport' ), $agent_id )
 			);
 		}
 		$posted['mlsimport_item_agent'] = $agent_id > 0 ? (string) $agent_id : '';
@@ -127,7 +127,7 @@ function mlsimport_mcp_task_people_input( array $input ) {
 }
 
 /**
- * Tool create-task: create an Import Task with the setup wizard's inputs.
+ * Tool import-change (action create-task): create an Import Task with the setup wizard's inputs.
  *
  * @param array $input {
  *     @type string   $title          Task title.
@@ -149,7 +149,7 @@ function mlsimport_mcp_create_task( array $input ) {
 	if ( empty( $connections ) ) {
 		return new WP_Error(
 			'mlsimport_no_mls_connection',
-			__( 'No MLS Connection yet. Add one with add-mls-connection first.', 'mlsimport' )
+			__( 'No MLS Connection yet. Add one with mls-change (action add-mls-connection) first.', 'mlsimport' )
 		);
 	}
 
@@ -231,7 +231,7 @@ function mlsimport_mcp_create_task( array $input ) {
 		return new WP_Error( 'mlsimport_task_not_created', __( 'The import task could not be created.', 'mlsimport' ) );
 	}
 
-	// Step 8: the other filters go on through update-task, the one place that
+	// Step 8: the other filters go on through import-change (action update-task), the one place that
 	// lays filters over a task's settings (they were checked in step 4).
 	if ( ! empty( $filters ) || ! empty( $select_all ) ) {
 		$saved = mlsimport_mcp_update_task(

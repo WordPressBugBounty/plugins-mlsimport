@@ -53,6 +53,9 @@ function mlsimport_live_param_vocabulary(): array {
 			'listing_type'  => 'PropertyType',
 		),
 		'numeric'  => array(
+			// Home comparisons use explicit bounds; beds=0 retains its Studio semantics.
+			'beds_min'  => array( 'BedroomsTotal', 'ge' ),
+			'beds_max'  => array( 'BedroomsTotal', 'le' ),
 			'price_min'  => array( 'ListPrice', 'ge' ),
 			'price_max'  => array( 'ListPrice', 'le' ),
 			'beds'       => array( 'BedroomsTotal', 'ge' ),
@@ -131,6 +134,13 @@ function mlsimport_live_build_query_bridge( array $params, array $config ): stri
 		$pairs[] = $alias( 'StandardStatus' ) . '.in=' . implode( ',', array_map( 'rawurlencode', $status ) );
 	}
 
+	// The start of a postal code, as a range (see the OData dialect).
+	if ( ! empty( $params['postal_prefix'] ) && ! is_array( $params['postal_prefix'] ) ) {
+		$postal  = mlsimport_live_postal_range( (string) $params['postal_prefix'] );
+		$pairs[] = $alias( 'PostalCode' ) . '.gte=' . rawurlencode( $postal[0] );
+		$pairs[] = $alias( 'PostalCode' ) . '.lt=' . rawurlencode( $postal[1] );
+	}
+
 	// Single-value subdivision as an equality match.
 	if ( ! empty( $params['subdivision'] ) && ! is_array( $params['subdivision'] ) ) {
 		$pairs[] = $alias( 'SubdivisionName' ) . '=' . rawurlencode( (string) $params['subdivision'] );
@@ -144,6 +154,10 @@ function mlsimport_live_build_query_bridge( array $params, array $config ): stri
 	// Minimum list date, only when it's a valid YYYY-MM-DD.
 	if ( ! empty( $params['list_date_min'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $params['list_date_min'] ) ) {
 		$pairs[] = $alias( 'ListingContractDate' ) . '.gte=' . $params['list_date_min'];
+	}
+	// Bound comparison history at the provider instead of downloading old sales.
+	if ( ! empty( $params['close_date_min'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $params['close_date_min'] ) ) {
+		$pairs[] = $alias( 'CloseDate' ) . '.gte=' . $params['close_date_min'];
 	}
 
 	// Numeric ranges -> Field.gte/.lte, one pair per set numeric param.
@@ -196,6 +210,20 @@ function mlsimport_live_build_query_bridge( array $params, array $config ): stri
 }
 
 /**
+ * The range that holds every postal code starting with a prefix: "M5V" gives
+ * "M5V" up to, but not including, "M5W". Only letters and digits survive, so the
+ * values are safe inside a filter.
+ *
+ * @param string $prefix Postal code prefix.
+ * @return array{0:string,1:string} Lowest value, and the first value past the range.
+ */
+function mlsimport_live_postal_range( string $prefix ): array {
+	$low  = strtoupper( (string) preg_replace( '/[^a-z0-9]/i', '', $prefix ) );
+	$last = strlen( $low ) - 1;
+	return array( $low, $last < 0 ? '' : substr( $low, 0, $last ) . chr( ord( $low[ $last ] ) + 1 ) );
+}
+
+/**
  * Generic RESO OData dialect ($filter/$orderby/$top/$skip/$count/$expand).
  *
  * @param array $params Standalone filter params (city, status, price_min, …).
@@ -209,6 +237,7 @@ function mlsimport_live_build_query_odata( array $params, array $config, array $
 	$rules  = array_merge(
 		array(
 			'skip_listing_type_filter' => false,
+			'skip_status_filter'       => false,
 			'pretty_enums'             => false,
 			'class_parameter'          => false,
 			'format_json'              => false,
@@ -242,6 +271,22 @@ function mlsimport_live_build_query_odata( array $params, array $config, array $
 		$filter .= mlsimport_live_filter_list_segment( $alias( 'SubdivisionName' ), array( (string) $params['subdivision'] ) );
 	}
 
+	// StructureType is a list on each record, so it needs any() rather than eq.
+	if ( ! empty( $params['structure_type'] ) ) {
+		$clauses = array();
+		foreach ( (array) $params['structure_type'] as $value ) {
+			$clauses[] = "s eq '" . str_replace( "'", "''", trim( (string) $value ) ) . "'";
+		}
+		$filter .= '(' . $alias( 'StructureType' ) . '/any(s: ' . implode( ' or ', $clauses ) . ')) and ';
+	}
+
+	// The start of a postal code: the area a Canadian code names ("M5V"). A range
+	// rather than startswith(), which CREA DDF refuses; PropTx answers both the same.
+	if ( ! empty( $params['postal_prefix'] ) && ! is_array( $params['postal_prefix'] ) ) {
+		$postal  = mlsimport_live_postal_range( (string) $params['postal_prefix'] );
+		$filter .= '(' . $alias( 'PostalCode' ) . " ge '" . $postal[0] . "' and " . $alias( 'PostalCode' ) . " lt '" . $postal[1] . "') and ";
+	}
+
 	// The "MLS #" search box: `ListingId eq '<number>'` (the helper trims the
 	// value and doubles single quotes, so the visitor's text cannot break out).
 	if ( ! empty( $params['listing_id'] ) && ! is_array( $params['listing_id'] ) ) {
@@ -250,6 +295,10 @@ function mlsimport_live_build_query_odata( array $params, array $config, array $
 
 	if ( ! empty( $params['list_date_min'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $params['list_date_min'] ) ) {
 		$filter .= '(' . $alias( 'ListingContractDate' ) . ' ge ' . $params['list_date_min'] . ') and ';
+	}
+	// Closed comparisons alone request this date bound; active inventory does not.
+	if ( ! empty( $params['close_date_min'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $params['close_date_min'] ) ) {
+		$filter .= '(' . $alias( 'CloseDate' ) . ' ge ' . $params['close_date_min'] . ') and ';
 	}
 
 	// Numeric ranges + the bbox coordinate ranges (OData pushes them as plain
@@ -275,9 +324,10 @@ function mlsimport_live_build_query_odata( array $params, array $config, array $
 	// hand-picked Pending/Closed listing would silently vanish.
 	if ( ! empty( $params['keys'] ) && is_array( $params['keys'] ) ) {
 		$filter .= mlsimport_live_filter_list_segment( $alias( 'ListingKey' ), $params['keys'] );
-	} else {
+	} elseif ( ! $rules['skip_status_filter'] ) {
 		// Baseline: a search without an explicit status only shows Active listings
-		// (mirrors the Import Task default).
+		// (mirrors the Import Task default). A provider that refuses the field only
+		// ever returns Active listings, so it skips this.
 		$status  = ! empty( $params['status'] ) ? (array) $params['status'] : array( 'Active' );
 		$filter .= mlsimport_live_filter_list_segment( $alias( 'StandardStatus' ), $status );
 	}

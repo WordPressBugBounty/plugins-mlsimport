@@ -6,14 +6,14 @@
  * site title, the tagline and the favicon (the site icon). WordPress keeps the
  * logo as the custom_logo theme setting, the title and the tagline as the
  * blogname / blogdescription options and the favicon as the site_icon option.
- * get-site-identity reads the four; update-site-identity changes only the
+ * site-read (action get-site-identity) reads the four; appearance-change (action update-site-identity) changes only the
  * ones named and answers with the values they had, so a change can be undone.
  *
  * Public interface:
- *   mlsimport_mcp_site_identity_tools()            the tools of this file
+ *   mlsimport_mcp_site_identity_actions()            the tools of this file
  *   mlsimport_mcp_site_identity()                  the four values, as the answers show them
- *   mlsimport_mcp_get_site_identity( $input )      tool: get-site-identity
- *   mlsimport_mcp_update_site_identity( $input )   tool: update-site-identity
+ *   mlsimport_mcp_get_site_identity( $input )      tool: site-read (action get-site-identity)
+ *   mlsimport_mcp_update_site_identity( $input )   tool: appearance-change (action update-site-identity)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_site_identity_tools(): array {
+function mlsimport_mcp_site_identity_actions(): array {
 	return array(
 		'get-site-identity'    => array(
 			'label'       => 'Site identity: logo, title, tagline, favicon',
@@ -40,11 +40,11 @@ function mlsimport_mcp_site_identity_tools(): array {
 		),
 		'update-site-identity' => array(
 			'label'       => 'Change the site logo, title, tagline or favicon',
-			'description' => 'Sets the site logo, the site title, the tagline and the favicon (Appearance -> Customize -> Site Identity). Only the inputs named change; the others stay. The answer shows the new identity and, under previous, the values the site had, so the change can be undone with the same tool. logo_id and site_icon_id are images from list-media or upload-media; 0 removes the logo or the favicon.',
+			'description' => 'Sets the site logo, the site title, the tagline and the favicon (Appearance -> Customize -> Site Identity). Only the inputs named change; the others stay. The answer shows the new identity and, under previous, the values the site had, so the change can be undone with the same tool. logo_id and site_icon_id are images from site-read (action list-media) or content-change (action upload-media); 0 removes the logo or the favicon.',
 			'input'       => array(
 				'logo_id'      => array(
 					'type'        => 'integer',
-					'description' => 'The image to show as the site logo (an id from list-media); 0 removes the logo.',
+					'description' => 'The image to show as the site logo (an id from site-read (action list-media)); 0 removes the logo.',
 				),
 				'site_title'   => array(
 					'type'        => 'string',
@@ -69,7 +69,7 @@ function mlsimport_mcp_site_identity_tools(): array {
 /**
  * The four identity values as the answers show them.
  *
- * The logo and the favicon are images (as list-media shows them) or null
+ * The logo and the favicon are images (as site-read (action list-media) shows them) or null
  * when the site has none.
  *
  * @return array logo, site_title, tagline, site_icon.
@@ -86,7 +86,7 @@ function mlsimport_mcp_site_identity(): array {
 }
 
 /**
- * Tool get-site-identity: the logo, the site title, the tagline, the favicon.
+ * Tool site-read (action get-site-identity): the logo, the site title, the tagline, the favicon.
  *
  * @param array $input Unused: the tool takes no input.
  * @return array The four values.
@@ -97,7 +97,7 @@ function mlsimport_mcp_get_site_identity( array $input = array() ): array {
 }
 
 /**
- * Tool update-site-identity: change the logo, the title, the tagline, the
+ * Tool appearance-change (action update-site-identity): change the logo, the title, the tagline, the
  * favicon; only the inputs named.
  *
  * Step by step:
@@ -132,7 +132,7 @@ function mlsimport_mcp_update_site_identity( array $input ) {
 		$image_id = (int) ( $input[ $image_input ] ?? 0 );
 		if ( $image_id > 0 && ! wp_attachment_is_image( $image_id ) ) {
 			/* translators: 1: the input name, 2: the id sent */
-			return new WP_Error( 'mlsimport_media_not_image', sprintf( __( '%1$s %2$d is not an image of the Media Library. list-media shows the images and their ids.', 'mlsimport' ), $image_input, $image_id ) );
+			return new WP_Error( 'mlsimport_media_not_image', sprintf( __( '%1$s %2$d is not an image of the Media Library. site-read (action list-media) shows the images and their ids.', 'mlsimport' ), $image_input, $image_id ) );
 		}
 	}
 

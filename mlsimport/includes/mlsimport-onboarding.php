@@ -106,6 +106,19 @@ function mlsimport_register_onboarding_page() {
  * @since 6.1.0
  */
 function mlsimport_add_onboarding_menu_item() {
+    global $mlsimport;
+
+    // AI assistant settings (#401), on every theme mode. Added here so it sits
+    // directly above Setup Wizard, after the other plugin subpages.
+    add_submenu_page(
+        'mlsimport_plugin_options',
+        __('MLS Import AI Assistant', 'mlsimport'),
+        __('AI Assistant', 'mlsimport'),
+        'manage_options',
+        'mlsimport_ai_assistant',
+        array($mlsimport->admin, 'display_ai_assistant_page')
+    );
+
     // Only show if onboarding hasn't been completed
 
         add_submenu_page(

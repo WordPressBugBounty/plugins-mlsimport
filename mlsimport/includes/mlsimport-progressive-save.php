@@ -8,6 +8,8 @@
  * refreshes WordPress's option cache, and emits the authoritative result. The
  * former chunk, individual, bulk, and position handlers intentionally do not
  * survive as alternate mutation paths.
+ * The metadata reader excludes agent-only fields from selection and runtime
+ * configuration while retaining the original cached metadata and saved choices.
  *
  * @package MLSImport
  */
@@ -15,6 +17,8 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/mlsimport-agent-only-fields.php';
 
 /**
  * Decode one connection's MLS metadata into the domain module's field map.
@@ -26,13 +30,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  * "_{mls_id}"-suffixed option for the given (or current) connection.
  *
  * @param int $mls_id Connection whose metadata to read; 0 = current connection.
- * @return array That connection's MLS metadata keyed by RESO field name.
+ * @return array Selectable MLS metadata, excluding the shared private-field policy.
  */
 function mlsimport_field_configuration_metadata( int $mls_id = 0 ): array {
 	$metadata = mlsimport_get_connection_option( 'mlsimport_mls_metadata_mls_data', '', $mls_id );
 	$metadata = is_string( $metadata ) ? json_decode( $metadata, true ) : $metadata;
 
-	return is_array( $metadata ) ? $metadata : array();
+	// Filter the read, not the saved metadata; an explicit private-site override
+	// can restore a field without gathering metadata again.
+	return is_array( $metadata ) ? array_diff_key( $metadata, array_flip( mlsimport_agent_only_fields() ) ) : array();
 }
 
 /**

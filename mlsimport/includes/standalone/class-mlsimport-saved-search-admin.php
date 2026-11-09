@@ -4,8 +4,8 @@
  *
  *   - "Saved Searches" list under the MLS Import menu. A LIST ONLY: columns
  *     name, email, criteria, status, last sent, created; row actions
- *     Deactivate and Delete. No add, no edit — a Saved Search is only ever
- *     created from the search results, and changing one means saving a new one.
+ *     Edit, Deactivate and Delete. Creation and editing use the dedicated
+ *     administrator editor; lifecycle rules are shared with the AI tools.
  *   - WordPress privacy tools (Tools -> Export / Erase Personal Data): an
  *     exporter and an eraser, both keyed by the Recipient's email address.
  *
@@ -67,7 +67,7 @@ class Mlsimport_Saved_Search_Admin {
 
 	/**
 	 * The list's columns. The core Title column is dropped on purpose: it links to
-	 * the edit screen, and a Saved Search is not editable.
+	 * WordPress post editor rather than our dedicated Saved Search editor.
 	 *
 	 * @return array<string,string>
 	 */
@@ -127,8 +127,8 @@ class Mlsimport_Saved_Search_Admin {
 	}
 
 	/**
-	 * Row actions: Deactivate (while it can still send) and Delete. Edit, Quick
-	 * Edit, Trash and View are removed — none applies to a Saved Search.
+	 * Row actions: our administrator Edit screen, Deactivate and Delete. Native
+	 * Edit, Quick Edit, Trash and View are replaced by these lifecycle actions.
 	 *
 	 * @param array   $actions Core row actions.
 	 * @param WP_Post $post    Row post.
@@ -139,6 +139,10 @@ class Mlsimport_Saved_Search_Admin {
 			return $actions;
 		}
 		$actions = array();
+		if ( current_user_can( 'manage_options' ) && mlsimport_is_standalone_mode() ) {
+			$url = add_query_arg( array( 'page' => Mlsimport_Saved_Search_Editor::PAGE, 'search_id' => $post->ID ), admin_url( 'admin.php' ) );
+			$actions['edit'] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Edit', 'mlsimport' ) . '</a>';
+		}
 
 		if ( 'unsubscribed' !== get_post_meta( $post->ID, 'mlsimport_ss_status', true ) ) {
 			$url                   = wp_nonce_url( admin_url( 'admin-post.php?action=' . self::DEACTIVATE . '&id=' . $post->ID ), self::DEACTIVATE . '_' . $post->ID );

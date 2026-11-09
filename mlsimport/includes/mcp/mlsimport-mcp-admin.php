@@ -1,15 +1,16 @@
 <?php
 /**
- * AI assistant access (MCP): the Tools tab card.
+ * AI assistant access (MCP): the settings card.
  *
- * Shown on MLSImport > Settings > Tools. It holds everything a site owner
+ * Shown on MLS Import Settings > AI Assistant. It holds everything a site owner
  * does about AI apps, and nothing of it is available to the AI itself
  * (there is no tool for Connected AI Apps):
  *   - the on/off switch "AI assistant access" (off by default);
  *   - the MCP address to copy into ChatGPT or Claude;
  *   - why the feature is not running, when it is on but cannot run;
- *   - "Connected AI apps": app, who approved, last used, Disconnect;
- *   - "AI Activity": the last tool calls that changed something.
+ *   - three tabs: "Connect Claude" and "Connect ChatGPT" (the steps), and
+ *     "Connected AI apps" (app, who approved, last used, Disconnect);
+ *   - "AI Activity", under the tabs: the last tool calls that changed something.
  *
  * The three actions (on, off, disconnect) are links to admin-post.php, each
  * protected by a nonce and by the manage_options capability. They are links,
@@ -51,7 +52,8 @@ function mlsimport_mcp_admin_apply( string $do, int $grant_id = 0 ): void {
 /**
  * Handle a click on one of the card's action links.
  *
- * Step by step: capability, nonce, perform, back to the Tools tab.
+ * Step by step: capability, nonce, perform, back to the AI Assistant page.
+ * Disconnect goes back to the Connected AI apps tab, where it was clicked.
  *
  * @return void
  */
@@ -65,7 +67,7 @@ function mlsimport_mcp_admin_handle(): void {
 	$grant = isset( $_GET['grant'] ) ? absint( $_GET['grant'] ) : 0;
 	mlsimport_mcp_admin_apply( $do, $grant );
 
-	wp_safe_redirect( admin_url( 'admin.php?page=mlsimport_plugin_options&tab=administrative_options#mlsimport-ai-access' ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=mlsimport_ai_assistant' . ( 'disconnect' === $do ? '&tab=apps' : '' ) ) );
 	exit;
 }
 add_action( 'admin_post_mlsimport_ai_access', 'mlsimport_mcp_admin_handle' );
@@ -133,11 +135,11 @@ function mlsimport_mcp_render_tools_card(): void {
 			<?php endif; ?>
 		<?php endif; ?>
 		<p>
-			<a class="button mlsimport_button" href="<?php echo esc_url( mlsimport_mcp_admin_action_url( 'off' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Turn off AI assistant access? Every connected AI app is removed and has to be approved again later.', 'mlsimport' ) ); ?>');"><?php esc_html_e( 'Turn off AI assistant access', 'mlsimport' ); ?></a>
+			<a class="button mlsimport_button secondary" href="<?php echo esc_url( mlsimport_mcp_admin_action_url( 'off' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Turn off AI assistant access? Every connected AI app is removed and has to be approved again later.', 'mlsimport' ) ); ?>');"><?php esc_html_e( 'Turn off AI assistant access', 'mlsimport' ); ?></a>
 		</p>
 		<?php
 		if ( $running ) {
-			mlsimport_mcp_render_connected_apps();
+			mlsimport_mcp_render_tabs();
 			mlsimport_mcp_render_ai_activity();
 		}
 		?>
@@ -147,7 +149,92 @@ function mlsimport_mcp_render_tools_card(): void {
 }
 
 /**
- * Print the "Connected AI apps" list.
+ * Print the three tabs and the open tab's content.
+ *
+ * They are links that reload the page with ?tab=, like the tabs on the main
+ * settings page, so no script is needed and only the open tab is printed.
+ *
+ * Step by step:
+ *   1. Read the tab from the address. A missing or unknown one opens Claude.
+ *   2. Print the links, marking the open one.
+ *   3. Print that tab's content.
+ *
+ * @return void
+ */
+function mlsimport_mcp_render_tabs(): void {
+	$tabs   = array(
+		'claude'  => __( 'Connect Claude', 'mlsimport' ),
+		'chatgpt' => __( 'Connect ChatGPT', 'mlsimport' ),
+		'apps'    => __( 'Connected AI apps', 'mlsimport' ),
+	);
+	$active = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+	$active = isset( $tabs[ $active ] ) ? $active : 'claude';
+	?>
+	<div class="nav-tab-wrapper mlsimport-tab-wrapper">
+		<?php foreach ( $tabs as $tab => $label ) : ?>
+			<a class="nav-tab<?php echo $tab === $active ? ' nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=mlsimport_ai_assistant&tab=' . $tab ) ); ?>"><?php echo esc_html( $label ); ?></a>
+		<?php endforeach; ?>
+	</div>
+	<div class="mlsimport-ai-tab">
+		<?php
+		if ( 'apps' === $active ) {
+			mlsimport_mcp_render_connected_apps();
+		} elseif ( 'chatgpt' === $active ) {
+			mlsimport_mcp_render_connect_chatgpt();
+		} else {
+			mlsimport_mcp_render_connect_claude();
+		}
+		?>
+	</div>
+	<?php
+}
+
+/**
+ * Print the "Connect Claude" steps.
+ *
+ * The button names here and in the ChatGPT steps are the ones each app showed
+ * on 2026-11-04, taken from support.claude.com, claude.com/docs and
+ * developers.openai.com. Recheck them there when a client reports a screen that
+ * does not match.
+ *
+ * Claude's recommended "Use Claude's published identity" is not offered as the
+ * choice here on purpose: it needs Client ID Metadata Documents, and this
+ * site's OAuth server supports Dynamic Client Registration only, which Claude
+ * calls "Register automatically" (see mlsimport-oauth-metadata.php).
+ *
+ * @return void
+ */
+function mlsimport_mcp_render_connect_claude(): void {
+	?>
+	<ol class="mlsimport-ai-connect-steps">
+		<li><?php esc_html_e( 'In Claude, open Customize > Connectors and click Add custom connector. On a Team or Enterprise plan, an owner adds it under Organization settings > Connectors.', 'mlsimport' ); ?></li>
+		<li><?php esc_html_e( 'Enter a name and paste the address above.', 'mlsimport' ); ?></li>
+		<li><?php esc_html_e( 'If Claude asks for sign-in settings, choose Sign in now and, under OAuth client, Register automatically. Then click Add.', 'mlsimport' ); ?></li>
+		<li><?php esc_html_e( 'Click Connect if Claude asks, log in to WordPress on the page that opens, and click Allow.', 'mlsimport' ); ?></li>
+		<li><?php esc_html_e( 'In a chat, click +, choose Connectors and turn this site on.', 'mlsimport' ); ?></li>
+	</ol>
+	<?php
+}
+
+/**
+ * Print the "Connect ChatGPT" steps.
+ *
+ * @return void
+ */
+function mlsimport_mcp_render_connect_chatgpt(): void {
+	?>
+	<ol class="mlsimport-ai-connect-steps">
+		<li><?php esc_html_e( 'On the ChatGPT website, open chatgpt.com/plugins, click the plus button and choose Add custom MCP server. Your ChatGPT plan and workspace settings decide whether this is available.', 'mlsimport' ); ?></li>
+		<li><?php esc_html_e( 'Enter a name, paste the address above as the Server URL and choose OAuth for authentication.', 'mlsimport' ); ?></li>
+		<li><?php esc_html_e( 'Read the warning, select I understand and want to continue, then Create as a plugin.', 'mlsimport' ); ?></li>
+		<li><?php esc_html_e( 'Install the plugin. When asked, log in to WordPress on the page that opens and click Allow.', 'mlsimport' ); ?></li>
+		<li><?php esc_html_e( 'In a new chat, type @ and select the plugin.', 'mlsimport' ); ?></li>
+	</ol>
+	<?php
+}
+
+/**
+ * Print the "Connected AI apps" list, the content of that tab.
  *
  * An app whose approving user is gone or no longer an administrator is shown
  * as "no longer valid": it cannot act and is never handed to another user.
@@ -158,7 +245,6 @@ function mlsimport_mcp_render_connected_apps(): void {
 	mlsimport_mcp_load_oauth();
 	$apps = mlsimport_oauth_grants();
 	?>
-	<h4><?php esc_html_e( 'Connected AI apps', 'mlsimport' ); ?></h4>
 	<?php if ( empty( $apps ) ) : ?>
 		<p><?php esc_html_e( 'No AI app is connected yet.', 'mlsimport' ); ?></p>
 		<?php

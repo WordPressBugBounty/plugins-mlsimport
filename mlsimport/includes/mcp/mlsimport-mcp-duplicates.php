@@ -2,22 +2,25 @@
 /**
  * AI tools (MCP): duplicates across MLS Connections.
  *
- * When two MLS Connections send the same property, the copy of the higher
- * priority MLS is shown and the other is hidden (includes/mlsimport-dedupe.php).
+ * When two MLS Connections send the same property, the copy of the lower
+ * priority MLS is flagged as a duplicate of the other (includes/mlsimport-dedupe.php).
+ * Since #409 the flag is bookkeeping only: both copies show on the site.
+ * The output keys keep their original names (hidden_* = flagged copy,
+ * shown_* = primary copy) so existing AI clients keep working.
  *
  * Each function here is the body of one AI tool, reading what the plugin
  * already records:
- *   - list-duplicates: the listings hidden as a duplicate of another MLS's
+ *   - import-read (action list-duplicates): the listings flagged as a duplicate of another MLS's
  *     copy (mlsimport_dedupe_flagged_ids() + the meta mlsimport_duplicate_of).
- *   - reevaluate-duplicates: mlsimport_dedupe_reevaluate_flagged().
+ *   - import-change (action reevaluate-duplicates): mlsimport_dedupe_reevaluate_flagged().
  *
  * The hourly sync and the reconciliation have NO tools: an AI app can neither
  * read nor start them (owner decision).
  *
  * Public interface:
- *   mlsimport_mcp_duplicates_tools()        the tools of this file
- *   mlsimport_mcp_list_duplicates()         tool: list-duplicates
- *   mlsimport_mcp_reevaluate_duplicates()   tool: reevaluate-duplicates
+ *   mlsimport_mcp_duplicates_actions()        the tools of this file
+ *   mlsimport_mcp_list_duplicates()         tool: import-read (action list-duplicates)
+ *   mlsimport_mcp_reevaluate_duplicates()   tool: import-change (action reevaluate-duplicates)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -35,11 +38,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_duplicates_tools(): array {
+function mlsimport_mcp_duplicates_actions(): array {
 	return array(
 		'list-duplicates'       => array(
-			'label'       => 'Listings hidden as duplicates',
-			'description' => 'Reads the listings that are hidden because another MLS Connection sent the same property, and which copy is shown instead. The copy of the higher priority MLS wins (reorder-mls-connections).',
+			'label'       => 'Listings flagged as duplicates',
+			'description' => 'Reads the listings flagged as duplicates because another MLS Connection sent the same property, and which copy is the primary one. The copy of the higher priority MLS is primary (mls-change (action reorder-mls-connections)). Both copies stay visible on the site: in the answer, hidden_* is the flagged copy and shown_* the primary copy.',
 			'input'       => array(),
 			'required'    => array(),
 			'callback'    => 'mlsimport_mcp_list_duplicates',
@@ -47,7 +50,7 @@ function mlsimport_mcp_duplicates_tools(): array {
 		),
 		'reevaluate-duplicates' => array(
 			'label'       => 'Decide the duplicates again',
-			'description' => 'Decides again, for every property that two MLS Connections both sent, which copy is shown. Uses the current priority order.',
+			'description' => 'Decides again, for every property that two MLS Connections both sent, which copy is the primary one. Uses the current priority order.',
 			'input'       => array(),
 			'required'    => array(),
 			'callback'    => 'mlsimport_mcp_reevaluate_duplicates',
@@ -57,9 +60,9 @@ function mlsimport_mcp_duplicates_tools(): array {
 }
 
 /**
- * Tool list-duplicates: the listings hidden as a duplicate.
+ * Tool import-read (action list-duplicates): the listings flagged as a duplicate.
  *
- * @return array The hidden copies (at most 100) with the copy shown instead.
+ * @return array The flagged copies (at most 100) with the primary copy.
  */
 function mlsimport_mcp_list_duplicates(): array {
 	$connections = Mlsimport_Connections::all();
@@ -89,9 +92,9 @@ function mlsimport_mcp_list_duplicates(): array {
 }
 
 /**
- * Tool reevaluate-duplicates: decide every duplicate group again.
+ * Tool import-change (action reevaluate-duplicates): decide every duplicate group again.
  *
- * @return array How many listings are hidden as a duplicate afterwards.
+ * @return array How many listings are flagged as a duplicate afterwards.
  */
 function mlsimport_mcp_reevaluate_duplicates(): array {
 	mlsimport_dedupe_reevaluate_flagged();

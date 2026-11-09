@@ -4,14 +4,14 @@
  *
  * Each function here is the body of one AI tool. A tool is a thin wrapper
  * around code the Field Options tab already uses:
- *   - gather-metadata runs mlsimport_connections_seed_execute(), the drawer's
+ *   - mls-change (action gather-metadata) runs mlsimport_connections_seed_execute(), the drawer's
  *     "pull the MLS fields and fill the mapping" step (it refuses an MLS that
  *     is not connected, then runs mlsimport_gather_connection_metadata()).
- *   - get-field-mapping reads mlsimport_active_field_configuration(), the
+ *   - mls-read (action get-field-mapping) reads mlsimport_active_field_configuration(), the
  *     list the import itself reads.
- *   - change-field-mapping sends one command through
+ *   - mls-change (action change-field-mapping) sends one command through
  *     mlsimport_change_field_configuration(), the function the drag-and-drop
- *     screen saves with. The command needs the revision get-field-mapping
+ *     screen saves with. The command needs the revision mls-read (action get-field-mapping)
  *     returned, so the AI cannot overwrite a newer edit made in wp-admin.
  *
  * What "field mapping" means: for every field the MLS sends, whether it is
@@ -21,10 +21,10 @@
  * Deleting the stored values of fields lives in mlsimport-mcp-destructive.php.
  *
  * Public interface:
- *   mlsimport_mcp_mapping_tools()                 the tools of this file
- *   mlsimport_mcp_gather_metadata( $input )       tool: gather-metadata
- *   mlsimport_mcp_get_field_mapping( $input )     tool: get-field-mapping
- *   mlsimport_mcp_change_field_mapping( $input )  tool: change-field-mapping
+ *   mlsimport_mcp_mapping_actions()                 the tools of this file
+ *   mlsimport_mcp_gather_metadata( $input )       tool: mls-change (action gather-metadata)
+ *   mlsimport_mcp_get_field_mapping( $input )     tool: mls-read (action get-field-mapping)
+ *   mlsimport_mcp_change_field_mapping( $input )  tool: mls-change (action change-field-mapping)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -42,11 +42,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_mapping_tools(): array {
+function mlsimport_mcp_mapping_actions(): array {
 	$text   = array( 'type' => 'string' );
 	$mls_id = array(
 		'type'        => 'integer',
-		'description' => 'The MLS id of one of the site\'s MLS Connections, from list-mls-connections.',
+		'description' => 'The MLS id of one of the site\'s MLS Connections, from mls-read (action list-mls-connections).',
 	);
 
 	return array(
@@ -60,7 +60,7 @@ function mlsimport_mcp_mapping_tools(): array {
 		),
 		'get-field-mapping'    => array(
 			'label'       => 'Field mapping of an MLS connection',
-			'description' => 'Reads the field mapping of one MLS Connection: for each MLS field whether it is imported, whether only administrators see it, its label and where it is stored (post meta or taxonomy). Also returns the revision that change-field-mapping needs. The list is long; use search to narrow it.',
+			'description' => 'Reads the field mapping of one MLS Connection: for each MLS field whether it is imported, whether only administrators see it, its label and where it is stored (post meta or taxonomy). Also returns the revision that mls-change (action change-field-mapping) needs. The list is long; use search to narrow it.',
 			'input'       => array(
 				'mls_id'        => $mls_id,
 				'search'        => array(
@@ -78,12 +78,12 @@ function mlsimport_mcp_mapping_tools(): array {
 		),
 		'change-field-mapping' => array(
 			'label'       => 'Change the field mapping',
-			'description' => 'Changes the field mapping of one MLS Connection. Needs the revision from get-field-mapping; when the mapping changed in the meantime the call is refused and you read it again. Three kinds of change: "set" one property of one field; "bulk" switch import or admin on/off for several fields; "move" a field before or after another. Changes apply to listings imported from now on.',
+			'description' => 'Changes the field mapping of one MLS Connection. Needs the revision from mls-read (action get-field-mapping); when the mapping changed in the meantime the call is refused and you read it again. Three kinds of change: "set" one property of one field; "bulk" switch import or admin on/off for several fields; "move" a field before or after another. Changes apply to listings imported from now on.',
 			'input'       => array(
 				'mls_id'   => $mls_id,
 				'revision' => array(
 					'type'        => 'integer',
-					'description' => 'The revision returned by get-field-mapping.',
+					'description' => 'The revision returned by mls-read (action get-field-mapping).',
 				),
 				'type'     => array(
 					'type' => 'string',
@@ -124,7 +124,7 @@ function mlsimport_mcp_mapping_tools(): array {
 }
 
 /**
- * Tool gather-metadata: re-read the fields of one MLS and update its mapping.
+ * Tool mls-change (action gather-metadata): re-read the fields of one MLS and update its mapping.
  *
  * @param array $input {
  *     @type int $mls_id The MLS Connection.
@@ -149,7 +149,7 @@ function mlsimport_mcp_gather_metadata( array $input ) {
 }
 
 /**
- * Tool get-field-mapping: the field mapping of one MLS Connection.
+ * Tool mls-read (action get-field-mapping): the field mapping of one MLS Connection.
  *
  * @param array $input {
  *     @type int    $mls_id        The MLS Connection.
@@ -173,7 +173,7 @@ function mlsimport_mcp_get_field_mapping( array $input ) {
 	if ( empty( $imported ) ) {
 		return new WP_Error(
 			'mlsimport_metadata_missing',
-			__( 'The fields of this MLS are not gathered yet. Gather them with gather-metadata first.', 'mlsimport' )
+			__( 'The fields of this MLS are not gathered yet. Gather them with mls-change (action gather-metadata) first.', 'mlsimport' )
 		);
 	}
 
@@ -208,9 +208,9 @@ function mlsimport_mcp_get_field_mapping( array $input ) {
 }
 
 /**
- * Tool change-field-mapping: send one change command for one MLS Connection.
+ * Tool mls-change (action change-field-mapping): send one change command for one MLS Connection.
  *
- * @param array $input See mlsimport_mcp_mapping_tools().
+ * @param array $input See mlsimport_mcp_mapping_actions().
  * @return array|WP_Error The saved values of the touched fields and the new
  *                        revision, or the module's own reason for refusing.
  */
@@ -238,7 +238,7 @@ function mlsimport_mcp_change_field_mapping( array $input ) {
 	if ( ! $result['success'] ) {
 		$message = (string) $result['error']['message'];
 		if ( 'stale_revision' === $result['error']['code'] ) {
-			$message = __( 'The field mapping was changed since you read it. Read it again with get-field-mapping and repeat the change with the new revision.', 'mlsimport' );
+			$message = __( 'The field mapping was changed since you read it. Read it again with mls-read (action get-field-mapping) and repeat the change with the new revision.', 'mlsimport' );
 		}
 		return new WP_Error( 'mlsimport_' . $result['error']['code'], $message );
 	}

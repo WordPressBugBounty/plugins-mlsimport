@@ -7,6 +7,8 @@
  * (Mlsimport_Standalone_Render::render_grid). It decides which search-form
  * filters to show (from settings) and, on taxonomy term archives, seeds the grid
  * so it filters by the queried term rather than showing every listing.
+ * Term archives begin with the saved image behind the term title, followed by
+ * the HTML description (regular description fallback) and the existing grid.
  *
  * @package Mlsimport
  */
@@ -21,8 +23,11 @@ mlsimport_get_header();
 ?>
 <!-- Listings archive wrapper -->
 <div class="mlsimport-archive">
-	<!-- Archive title (e.g. "Properties") -->
-	<h1 class="mlsimport-archive__title"><?php post_type_archive_title(); ?></h1>
+	<?php if ( is_tax( Mlsimport_Standalone_Cpt::taxonomy_slugs() ) && get_queried_object() instanceof WP_Term ) : ?>
+		<?php echo Mlsimport_Term_Meta::archive_header( get_queried_object() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the renderer. ?>
+	<?php else : ?>
+		<h1 class="mlsimport-archive__title"><?php post_type_archive_title(); ?></h1>
+	<?php endif; ?>
 	<?php
 	// Which search-form filters to show, from the "Taxonomy filters" setting — a
 	// per-filter on/off toggle list ("Archive search filters"). Its active list

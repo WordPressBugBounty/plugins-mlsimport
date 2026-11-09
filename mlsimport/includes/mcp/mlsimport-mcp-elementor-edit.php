@@ -4,20 +4,20 @@
  * page's Elementor document by its id.
  *
  * Three tools for the owner who had the AI build something and wants it
- * different: update-elementor-element lays new settings over an element
- * (desktop, tablet and mobile values alike), move-elementor-element puts it
- * somewhere else on the page (same placement rules as add-elementor-element)
- * and remove-elementor-element takes it away with everything inside it.
- * The ids come from get-elementor-page. Every change goes through
+ * different: elementor-change (action update) lays new settings over an element
+ * (desktop, tablet and mobile values alike), elementor-change (action move) puts it
+ * somewhere else on the page (same placement rules as elementor-change (action add))
+ * and reelementor-change (action move) takes it away with everything inside it.
+ * The ids come from elementor-read (action page). Every change goes through
  * Elementor's document save, so the page's CSS is rebuilt on the next visit.
  *
  * Public interface:
- *   mlsimport_mcp_elementor_edit_tools()                  the tools of this file
+ *   mlsimport_mcp_elementor_edit_actions()                  the actions of this file
  *   mlsimport_mcp_elementor_target( $elements, $input )   the element named by element_id
  *   mlsimport_mcp_elementor_stack_of( $element )          the element type of a stored element
- *   mlsimport_mcp_update_elementor_element( $input )      tool: update-elementor-element
- *   mlsimport_mcp_move_elementor_element( $input )        tool: move-elementor-element
- *   mlsimport_mcp_remove_elementor_element( $input )      tool: remove-elementor-element
+ *   mlsimport_mcp_update_elementor_element( $input )      tool: elementor-change (action update)
+ *   mlsimport_mcp_move_elementor_element( $input )        tool: elementor-change (action move)
+ *   mlsimport_mcp_remove_elementor_element( $input )      tool: reelementor-change (action move)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -28,23 +28,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The AI tools of this file, as the tool list expects them.
+ * The actions of this file, as mlsimport_mcp_elementor_actions() expects them.
  *
- * @return array<string, array<string, mixed>> Tools keyed by tool name.
+ * @return array<string, array<string, mixed>> Actions keyed by action name.
  */
-function mlsimport_mcp_elementor_edit_tools(): array {
+function mlsimport_mcp_elementor_edit_actions(): array {
 	$page_id    = array(
 		'type'        => 'integer',
 		'description' => 'The id of the page.',
 	);
 	$element_id = array(
 		'type'        => 'string',
-		'description' => 'The id of the element, from get-elementor-page.',
+		'description' => 'The id of the element, from elementor-read (action page).',
 	);
 	return array(
-		'update-elementor-element' => array(
+		'update' => array(
 			'label'       => 'Change an element of an Elementor page',
-			'description' => 'Changes the settings of one element of a page built with Elementor (any container, section, column or widget), found by its id from get-elementor-page. The settings you name change (names from list-elementor-controls; a responsive one takes _tablet / _mobile variants), a null value removes one, everything else stays. For a plugin widget the settings are Elementor\'s (a toggle is "yes" or ""; a term picker such as mlsimport_city takes a list of term names, slugs or ids and is stored as ids, the answer lists the terms); update-page-block takes the page-block names instead.',
+			'description' => 'Changes the settings of one element of a page built with Elementor (any container, section, column or widget), found by its id from elementor-read (action page). The settings you name change (names from elementor-read (action controls); a responsive one takes _tablet / _mobile variants), a null value removes one, everything else stays. For a plugin widget the settings are Elementor\'s (a toggle is "yes" or ""; a term picker such as mlsimport_city takes a list of term names, slugs or ids and is stored as ids, the answer lists the terms); design-change (action update-page-block) takes the page-block names instead.',
 			'input'       => array(
 				'page_id'    => $page_id,
 				'element_id' => $element_id,
@@ -58,9 +58,9 @@ function mlsimport_mcp_elementor_edit_tools(): array {
 			'callback'    => 'mlsimport_mcp_update_elementor_element',
 			'changes'     => true,
 		),
-		'move-elementor-element'   => array(
+		'move' => array(
 			'label'       => 'Move an element on an Elementor page',
-			'description' => 'Moves one element of a page built with Elementor, with everything inside it, to another place on the page: into a parent (at the start or the end) or right after another element. The same rules as add-elementor-element say where each type may go.',
+			'description' => 'Moves one element of a page built with Elementor, with everything inside it, to another place on the page: into a parent (at the start or the end) or right after another element. The same rules as elementor-change (action add) say where each type may go.',
 			'input'       => array_merge(
 				array(
 					'page_id'    => $page_id,
@@ -72,9 +72,9 @@ function mlsimport_mcp_elementor_edit_tools(): array {
 			'callback'    => 'mlsimport_mcp_move_elementor_element',
 			'changes'     => true,
 		),
-		'remove-elementor-element' => array(
+		'remove' => array(
 			'label'       => 'Remove an element from an Elementor page',
-			'description' => 'Removes one element of a page built with Elementor, found by its id from get-elementor-page, together with everything inside it (a container goes with its widgets, a section with its columns). The rest of the page stays.',
+			'description' => 'Removes one element of a page built with Elementor, found by its id from elementor-read (action page), together with everything inside it (a container goes with its widgets, a section with its columns). The rest of the page stays.',
 			'input'       => array(
 				'page_id'    => $page_id,
 				'element_id' => $element_id,
@@ -82,6 +82,7 @@ function mlsimport_mcp_elementor_edit_tools(): array {
 			'required'    => array( 'page_id', 'element_id' ),
 			'callback'    => 'mlsimport_mcp_remove_elementor_element',
 			'changes'     => true,
+			'destructive' => true,
 		),
 	);
 }
@@ -100,7 +101,7 @@ function mlsimport_mcp_elementor_target( array $elements, array $input ) {
 		return new WP_Error(
 			'mlsimport_elementor_element_unknown_id',
 			/* translators: %s: the element id sent. */
-			sprintf( __( 'There is no element with the id %s on this page. get-elementor-page lists them.', 'mlsimport' ), $id )
+			sprintf( __( 'There is no element with the id %s on this page. elementor-read (action page) lists them.', 'mlsimport' ), $id )
 		);
 	}
 	return $found;
@@ -127,7 +128,7 @@ function mlsimport_mcp_elementor_stack_of( array $element ) {
 }
 
 /**
- * Tool update-elementor-element: lay settings over one element.
+ * Tool elementor-change (action update): lay settings over one element.
  *
  * Step by step:
  * 1. The page, the element and its type must exist; settings must be sent.
@@ -153,7 +154,7 @@ function mlsimport_mcp_update_elementor_element( array $input ) {
 	}
 	$settings = isset( $input['settings'] ) && is_array( $input['settings'] ) ? $input['settings'] : array();
 	if ( empty( $settings ) ) {
-		return new WP_Error( 'mlsimport_elementor_settings_missing', __( 'Name at least one setting to change. list-elementor-controls names them.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_elementor_settings_missing', __( 'Name at least one setting to change. elementor-read (action controls) names them.', 'mlsimport' ) );
 	}
 	$stack = mlsimport_mcp_elementor_stack_of( $found['element'] );
 	if ( is_wp_error( $stack ) ) {
@@ -207,7 +208,7 @@ function mlsimport_mcp_update_elementor_element( array $input ) {
 }
 
 /**
- * Tool move-elementor-element: put one element somewhere else on the page.
+ * Tool elementor-change (action move): put one element somewhere else on the page.
  *
  * Step by step:
  * 1. The page and the element must exist; the place asked for must exist.
@@ -264,7 +265,7 @@ function mlsimport_mcp_move_elementor_element( array $input ) {
 }
 
 /**
- * Tool remove-elementor-element: take one element, and all inside it, away.
+ * Tool reelementor-change (action move): take one element, and all inside it, away.
  *
  * @param array $input page_id, element_id.
  * @return array|WP_Error The removed id and how many elements went with it, or the refusal.

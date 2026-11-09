@@ -14,7 +14,8 @@
  *   - get(): read one Saved Search back as a plain array.
  *
  * Lifecycle is one-way: pending -> active -> unsubscribed. There is no pause,
- * no resubscribe and no editing; changing criteria means saving a new search.
+ * no resubscribe. Administrators can edit names and criteria through the shared
+ * Management operation without changing status; a different email needs a new search.
  *
  * What it does NOT do: the daily matching + alert mail live in
  * class-mlsimport-saved-search-alerts.php; mail rendering lives in
@@ -48,8 +49,8 @@ class Mlsimport_Saved_Search {
 	/**
 	 * Register the post type. Never public on the front end. In wp-admin it shows
 	 * as a plain LIST under the MLS Import menu (columns + row actions come from
-	 * Mlsimport_Saved_Search_Admin): nobody can add one there — a Saved Search is
-	 * only ever created from the search results — so create_posts is denied.
+	 * Mlsimport_Saved_Search_Admin). The native post editor stays disabled: the
+	 * dedicated administrator screen and visitor form use the shared lifecycle.
 	 *
 	 * @return void
 	 */
@@ -97,9 +98,15 @@ class Mlsimport_Saved_Search {
 	 * results page's current filter params as top-level keys.
 	 *
 	 * @param array $input Raw (unslashed) request fields.
+	 * @param bool $invitation Administrator invitation instead of visitor consent.
 	 * @return array{ok:bool,message:string,id:int}
 	 */
-	public static function create( array $input ): array {
+	public static function create( array $input, bool $invitation = false ): array {
+		// Invitations have their own permission boundary; front-end callers cannot
+		// bypass consent by posting an extra request field.
+		if ( $invitation && ( ! current_user_can( 'manage_options' ) || ! self::enabled() ) ) {
+			return self::result( false, __( 'You are not allowed to do that.', 'mlsimport' ) );
+		}
 		// Step 1 — honeypot: a filled hidden field is a bot. Answer "success" so it
 		// learns nothing, store nothing.
 		if ( ! empty( $input['mlsimport_hp'] ) ) {
@@ -114,15 +121,14 @@ class Mlsimport_Saved_Search {
 		}
 
 		// Step 3 — consent is enforced here; the browser's `required` is not enough.
-		if ( empty( $input['mlsimport_consent'] ) ) {
+		if ( ! $invitation && empty( $input['mlsimport_consent'] ) ) {
 			return self::result( false, __( 'Please accept the privacy policy to save your search.', 'mlsimport' ) );
 		}
 
 		// Step 4 — the criteria. atts_to_args() is the same whitelist the results
 		// page itself applies to the URL, so only real filter keys survive (an
 		// injected `post_ids` is dropped here). Then strip sort/paging/viewport.
-		$params = Mlsimport_Standalone_Shortcodes::atts_to_args( $input );
-		$params = array_diff_key( $params, array_flip( self::NOT_CRITERIA ) );
+		$params = Mlsimport_Saved_Search_Management::criteria( $input );
 		if ( empty( $params ) ) {
 			return self::result( false, __( 'Choose at least one filter first.', 'mlsimport' ) );
 		}
@@ -146,6 +152,14 @@ class Mlsimport_Saved_Search {
 		if ( ! empty( $errors ) ) {
 			return self::result( false, (string) reset( $errors ) );
 		}
+		// Repeated administrator requests reuse a pending/active search. An
+		// unsubscribed search is historical and never reactivated by creation.
+		if ( $invitation ) {
+			$existing = Mlsimport_Saved_Search_Management::find_duplicate( $email, $params );
+			if ( $existing ) {
+				return self::result( true, __( 'An identical saved search already exists. No email was sent.', 'mlsimport' ), $existing );
+			}
+		}
 
 		// Step 7 — store. The post is only a container; everything lives in meta.
 		$id = wp_insert_post(
@@ -161,9 +175,9 @@ class Mlsimport_Saved_Search {
 		$id = (int) $id;
 
 		// The token is the only credential the confirm/unsubscribe links carry.
-		update_post_meta( $id, 'mlsimport_ss_name', $name );
+		update_post_meta( $id, 'mlsimport_ss_name', wp_slash( $name ) );
 		update_post_meta( $id, 'mlsimport_ss_email', $email );
-		update_post_meta( $id, 'mlsimport_ss_params', $params );
+		update_post_meta( $id, 'mlsimport_ss_params', wp_slash( $params ) );
 		update_post_meta( $id, 'mlsimport_ss_results_url', $results_url );
 		update_post_meta( $id, 'mlsimport_ss_status', 'pending' );
 		update_post_meta( $id, 'mlsimport_ss_token', wp_generate_password( 32, false ) );
@@ -173,7 +187,13 @@ class Mlsimport_Saved_Search {
 		do_action( 'mlsimport_saved_search_created', $id, self::get( $id ) );
 
 		// Step 8 — double opt-in: nothing is sent until this link is clicked.
-		Mlsimport_Saved_Search_Mailer::send_confirmation( self::get( $id ) );
+		$sent = Mlsimport_Saved_Search_Mailer::send_confirmation( self::get( $id ) );
+		if ( $invitation && ! $sent ) {
+			return self::result( false, __( 'The search is pending, but the confirmation email could not be sent. Check your site email configuration.', 'mlsimport' ), $id );
+		}
+		if ( $invitation ) {
+			return self::result( true, __( 'Confirmation invitation sent. Alerts begin after the recipient confirms.', 'mlsimport' ), $id );
+		}
 
 		return self::result( true, __( 'Check your email to confirm your saved search.', 'mlsimport' ), $id );
 	}

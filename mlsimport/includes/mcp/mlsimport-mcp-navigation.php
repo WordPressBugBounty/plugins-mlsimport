@@ -12,7 +12,7 @@
  *   <!-- /wp:navigation-submenu -->
  *   <!-- wp:page-list /-->
  *
- * The menu tools (list-menus, add-menu-item ...) treat such a post as a menu of
+ * The menu tools (site-read (action list-menus), menus-change (action add-menu-item) ...) treat such a post as a menu of
  * type "navigation": its menu_id is the post id, and its items are the blocks
  * numbered 1, 2, 3 ... in menu order (depth first). A submenu is an item with
  * children; any other block (page-list, home-link ...) is an item too, of that
@@ -124,7 +124,7 @@ function mlsimport_mcp_navigation_item_summary( int $index, array $node, int $po
 }
 
 /**
- * One Navigation menu with its items, as list-menus answers it.
+ * One Navigation menu with its items, as site-read (action list-menus) answers it.
  *
  * @param WP_Post $post A wp_navigation post.
  * @return array menu_id, name, type, locations, shown_in_header, items.

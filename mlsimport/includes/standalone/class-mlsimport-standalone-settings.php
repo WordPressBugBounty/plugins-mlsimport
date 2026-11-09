@@ -6,6 +6,8 @@
  * choices (map settings, lead recipient). Read everywhere via
  * mlsimport_standalone_option(); the admin UI lives in the plugin settings page,
  * gated to mode 990. See docs/adr/0005 and the build plan, decision 10.
+ * The shared colour registry includes Featured map pins; stylesheet attachment
+ * exports the saved colour as a token used by both Map and Half Map.
  *
  * @package Mlsimport
  */
@@ -141,6 +143,8 @@ function mlsimport_standalone_field_registry(): array {
 		'looking_options'        => array( 'type' => 'text', 'default' => 'Buy, Rent, Sell', 'label' => __( 'Dropdown options (comma-separated)', 'mlsimport' ), 'section' => 'social' ),
 
 		// Maps.
+		// Nominatim policy requires switching endpoints without a plugin update.
+		'home_comparison_geocoder_url' => array( 'type' => 'text', 'default' => 'https://nominatim.openstreetmap.org/search', 'label' => __( 'OpenStreetMap address lookup URL', 'mlsimport' ), 'section' => 'maps' ),
 		'mapbox_api_key'         => array( 'type' => 'text', 'default' => '', 'label' => __( 'MapBox API KEY', 'mlsimport' ), 'section' => 'maps' ),
 		'map_start_lat'          => array( 'type' => 'number', 'default' => '', 'label' => __( 'Starting Point Latitude', 'mlsimport' ), 'section' => 'maps' ),
 		'map_start_lng'          => array( 'type' => 'number', 'default' => '', 'label' => __( 'Starting Point Longitude', 'mlsimport' ), 'section' => 'maps' ),
@@ -196,6 +200,8 @@ function mlsimport_standalone_field_registry(): array {
 
 		// Colors (brand accent).
 		'brand_color'            => array( 'type' => 'color', 'default' => '', 'label' => __( 'Main Color', 'mlsimport' ), 'section' => 'colors' ),
+		// Shared by the settings page and Customizer; applies to individual featured map pins.
+		'featured_pin_color'     => array( 'type' => 'color', 'default' => '#1f2937', 'label' => __( 'Featured map pin color', 'mlsimport' ), 'section' => 'colors' ),
 	);
 }
 
@@ -325,6 +331,7 @@ function mlsimport_standalone_settings_ui(): array {
 		),
 		'show_looking_dropdown' => array( 'control' => 'yesno', 'help' => __( 'Displays an optional dropdown field on Agent, Agency, Developer, and Property contact forms.', 'mlsimport' ) ),
 		'mapbox_api_key'        => array( 'help' => __( 'Used for tiles when Open Street Maps is enabled. Get a key at https://www.mapbox.com/. If blank, the default OpenStreet server is used (can be slow).', 'mlsimport' ) ),
+		'home_comparison_geocoder_url' => array( 'help' => __( 'Free OpenStreetMap Nominatim lookup for Home Comparison reports. No API key needed. Keep the default unless using your own Nominatim server. Public service policy: https://operations.osmfoundation.org/policies/nominatim/', 'mlsimport' ) ),
 		'map_start_lat'         => array( 'help' => __( 'Fallback map center — used only when a listings map has no results to show. When there are results the map zooms to fit them and this is ignored. Numbers only (ex: 40.577906).', 'mlsimport' ) ),
 		'map_start_lng'         => array( 'help' => __( 'Longitude of the fallback center above. Numbers only (ex: -74.155058).', 'mlsimport' ) ),
 		'map_zoom'              => array( 'help' => __( 'Default zoom (1 = world, 20 = street). Sets the single-property map and the fallback zoom for empty listings maps.', 'mlsimport' ) ),
@@ -350,6 +357,7 @@ function mlsimport_standalone_settings_ui(): array {
 		'saved_search_email_intro' => array( 'rows' => 3, 'help' => __( 'First line of the daily email. {name} is replaced with the recipient name, {site_name} with your site name.', 'mlsimport' ) ),
 		'saved_search_email_disclaimer' => array( 'rows' => 6, 'help' => __( 'The MLS disclaimer printed at the bottom of the daily email, above the unsubscribe link. {year} is replaced with the current year, {site_name} with your site name. Each listing in the email already shows its listing office. Leave empty for no disclaimer. Basic HTML (links, bold, paragraphs) is allowed.', 'mlsimport' ) ),
 		'brand_color'           => array( 'help' => __( 'Main accent / brand colour for the front end.', 'mlsimport' ) ),
+		'featured_pin_color'    => array( 'help' => __( 'Background for Featured listings on Map and Half Map. Choose a dark color for readable white price labels. Cluster bubbles are unchanged.', 'mlsimport' ) ),
 	);
 }
 
@@ -1090,7 +1098,7 @@ function mlsimport_standalone_brand_color_css(): string {
 }
 
 /**
- * Attach the brand-colour override to an enqueued stylesheet handle via
+ * Attach the brand and featured-pin colour overrides to an enqueued stylesheet handle via
  * wp_add_inline_style, so it prints immediately AFTER that stylesheet and wins by
  * source order — the accent stylesheets are enqueued on demand during content
  * rendering (after wp_head), so a plain wp_head <style> would print BEFORE them
@@ -1108,6 +1116,9 @@ function mlsimport_standalone_attach_brand_color( string $handle ): void {
 	$done[ $handle ] = true;
 
 	$css = mlsimport_standalone_brand_color_css();
+	// Revalidate the saved hex before emitting CSS. Empty means the dark default.
+	$featured = sanitize_hex_color( (string) mlsimport_standalone_option( 'featured_pin_color' ) ) ?: '#1f2937';
+	$css .= ':root{--mlsimport-featured-pin:' . $featured . ';}';
 	if ( '' !== $css ) {
 		wp_add_inline_style( $handle, $css );
 	}

@@ -4,8 +4,8 @@
  * Gives the accent colour instant live preview: when brand_color changes it
  * re-applies the same CSS custom properties the server prints in
  * mlsimport_standalone_brand_color_css() — so the preview matches exactly what
- * publishing will produce. Every other setting uses the 'refresh' transport and
- * reloads the preview server-side, so only the colour is handled here.
+ * publishing will produce. Featured pin colour updates its own token; non-colour
+ * settings use the 'refresh' transport and reload the preview server-side.
  */
 ( function ( wp ) {
 	'use strict';
@@ -17,6 +17,15 @@
 
 	// Id of the <style> element this script owns inside the preview <head>.
 	var STYLE_ID = 'mlsimport-customizer-accent';
+
+	// Update only the featured-pin token. Clearing the picker restores the same
+	// dark default used by the server, overriding any previously saved colour.
+	wp.customize( 'mlsimport_standalone_options[featured_pin_color]', function ( setting ) {
+		setting.bind( function ( value ) {
+			var color = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test( value ) ? value : '#1f2937';
+			document.documentElement.style.setProperty( '--mlsimport-featured-pin', color );
+		} );
+	} );
 
 	/**
 	 * Build the accent CSS custom-property block for a given colour.

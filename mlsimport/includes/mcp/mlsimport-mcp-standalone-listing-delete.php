@@ -3,17 +3,17 @@
  * AI tools (MCP), standalone mode only: removing a property's photo, and a
  * property.
  *
- * The tool delete-listing-image does what the Delete button of the edit screen's
+ * The tool standalone-delete (action delete-listing-image) does what the Delete button of the edit screen's
  * Media tab does (Mlsimport_Property_Metabox::delete_gallery_image()): the
- * image file is deleted for good. delete-listing deletes one property for
+ * image file is deleted for good. standalone-delete (action delete-listing) deletes one property for
  * good, with its photos and its row in the fast search table. Both need two
  * calls like every delete (mlsimport-mcp-confirm.php) and work only on a
- * property post; the id comes from search-listings.
+ * property post; the id comes from listings-read (action search-listings).
  *
  * Public interface:
- *   mlsimport_mcp_standalone_listing_delete_tools()   the tools of this file
- *   mlsimport_mcp_delete_listing_image( $input )      tool: delete-listing-image
- *   mlsimport_mcp_delete_listing( $input )            tool: delete-listing
+ *   mlsimport_mcp_standalone_listing_delete_actions()   the tools of this file
+ *   mlsimport_mcp_delete_listing_image( $input )      tool: standalone-delete (action delete-listing-image)
+ *   mlsimport_mcp_delete_listing( $input )            tool: standalone-delete (action delete-listing)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -28,10 +28,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_standalone_listing_delete_tools(): array {
+function mlsimport_mcp_standalone_listing_delete_actions(): array {
 	$post_id = array(
 		'type'        => 'integer',
-		'description' => 'The WordPress post id of the property, from search-listings.',
+		'description' => 'The WordPress post id of the property, from listings-read (action search-listings).',
 	);
 	$code    = array(
 		'type'        => 'string',
@@ -41,12 +41,12 @@ function mlsimport_mcp_standalone_listing_delete_tools(): array {
 	return array(
 		'delete-listing-image' => array(
 			'label'       => 'Delete a photo of a listing',
-			'description' => 'Deletes one photo of a property for good, as the edit screen\'s Media tab does: it leaves the gallery and the image file is deleted. When it was the featured image, the next photo takes over. The attachment ids come from get-listing (gallery). Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.',
+			'description' => 'Deletes one photo of a property for good, as the edit screen\'s Media tab does: it leaves the gallery and the image file is deleted. When it was the featured image, the next photo takes over. The attachment ids come from listings-read (action get-listing) (gallery). Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.',
 			'input'       => array(
 				'post_id'           => $post_id,
 				'attachment_id'     => array(
 					'type'        => 'integer',
-					'description' => 'The attachment id of the photo, from get-listing.',
+					'description' => 'The attachment id of the photo, from listings-read (action get-listing).',
 				),
 				'confirmation_code' => $code,
 			),
@@ -71,7 +71,7 @@ function mlsimport_mcp_standalone_listing_delete_tools(): array {
 }
 
 /**
- * Tool delete-listing-image: delete one photo of a property (two calls).
+ * Tool standalone-delete (action delete-listing-image): delete one photo of a property (two calls).
  *
  * Step by step:
  * 1. The post must be a property and the photo must be in its gallery.
@@ -85,12 +85,12 @@ function mlsimport_mcp_delete_listing_image( array $input ) {
 	// Step 1.
 	$post_id       = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
 	$attachment_id = isset( $input['attachment_id'] ) ? (int) $input['attachment_id'] : 0;
-	$refusal       = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with search-listings.', 'mlsimport' ) );
+	$refusal       = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with listings-read (action search-listings).', 'mlsimport' ) );
 	if ( null !== $refusal ) {
 		return $refusal;
 	}
 	if ( ! in_array( $attachment_id, array_map( 'intval', mlsimport_property_gallery_ids( $post_id ) ), true ) ) {
-		return new WP_Error( 'mlsimport_listing_image_unknown', __( 'That photo is not in this property\'s gallery. get-listing shows the gallery.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_listing_image_unknown', __( 'That photo is not in this property\'s gallery. listings-read (action get-listing) shows the gallery.', 'mlsimport' ) );
 	}
 
 	// Step 2.
@@ -121,7 +121,7 @@ function mlsimport_mcp_delete_listing_image( array $input ) {
 }
 
 /**
- * Tool delete-listing: delete one property for good (two calls).
+ * Tool standalone-delete (action delete-listing): delete one property for good (two calls).
  *
  * Step by step:
  * 1. The post must be a property.
@@ -134,7 +134,7 @@ function mlsimport_mcp_delete_listing_image( array $input ) {
  */
 function mlsimport_mcp_delete_listing( array $input ) {
 	$post_id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with search-listings.', 'mlsimport' ) );
+	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with listings-read (action search-listings).', 'mlsimport' ) );
 	if ( null !== $refusal ) {
 		return $refusal;
 	}

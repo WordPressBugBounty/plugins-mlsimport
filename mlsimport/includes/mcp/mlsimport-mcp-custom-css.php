@@ -6,15 +6,15 @@
  * every small fix, so the AI needs one place to put a CSS rule: the site's
  * Additional CSS (Appearance -> Customize, what WordPress prints on every
  * page) or the CSS of one page (includes/mlsimport-custom-css.php, printed in
- * that page's head only). get-custom-css reads either; update-custom-css
+ * that page's head only). site-read (action get-custom-css) reads either; appearance-change (action update-custom-css)
  * replaces or appends, and answers with the previous text so a change can
  * be undone.
  *
  * Public interface:
- *   mlsimport_mcp_custom_css_tools()           the tools of this file
+ *   mlsimport_mcp_custom_css_actions()           the tools of this file
  *   mlsimport_mcp_custom_css_read( $input )    the CSS and its scope, or the refusal
- *   mlsimport_mcp_get_custom_css( $input )     tool: get-custom-css
- *   mlsimport_mcp_update_custom_css( $input )  tool: update-custom-css
+ *   mlsimport_mcp_get_custom_css( $input )     tool: site-read (action get-custom-css)
+ *   mlsimport_mcp_update_custom_css( $input )  tool: appearance-change (action update-custom-css)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -29,10 +29,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_custom_css_tools(): array {
+function mlsimport_mcp_custom_css_actions(): array {
 	$page_id = array(
 		'type'        => 'integer',
-		'description' => 'A page (or post) id from list-pages or list-posts for CSS that applies to that page only. Leave out for the site\'s Additional CSS, printed on every page.',
+		'description' => 'A page (or post) id from site-read (action list-pages) or site-read (action list-posts) for CSS that applies to that page only. Leave out for the site\'s Additional CSS, printed on every page.',
 	);
 	return array(
 		'get-custom-css'    => array(
@@ -81,7 +81,7 @@ function mlsimport_mcp_custom_css_read( array $input ) {
 	}
 	$page = get_post( $page_id );
 	if ( ! $page || ! in_array( $page->post_type, array( 'page', 'post' ), true ) ) {
-		return new WP_Error( 'mlsimport_page_unknown', __( 'There is no page or post with that id. list-pages and list-posts show them.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_page_unknown', __( 'There is no page or post with that id. site-read (action list-pages) and site-read (action list-posts) show them.', 'mlsimport' ) );
 	}
 	return array(
 		'scope'   => 'page',
@@ -91,7 +91,7 @@ function mlsimport_mcp_custom_css_read( array $input ) {
 }
 
 /**
- * Tool get-custom-css: the site's or one page's CSS.
+ * Tool site-read (action get-custom-css): the site's or one page's CSS.
  *
  * @param array $input page_id.
  * @return array|WP_Error scope, page_id, css; or the refusal.
@@ -101,7 +101,7 @@ function mlsimport_mcp_get_custom_css( array $input = array() ) {
 }
 
 /**
- * Tool update-custom-css: replace or append the site's or one page's CSS.
+ * Tool appearance-change (action update-custom-css): replace or append the site's or one page's CSS.
  *
  * Step by step:
  * 1. The CSS must be plain CSS: no markup (a tag would break out of the

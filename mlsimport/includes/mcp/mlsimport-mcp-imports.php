@@ -5,29 +5,29 @@
  * Each function here is the body of one AI tool. A tool is a thin wrapper:
  * it reads its input, calls the plugin function that already does the work,
  * and returns that function's result.
- *   - run-import starts the run with mlsimport_start_manual_import()
+ *   - import-change (action run-import) starts the run with mlsimport_start_manual_import()
  *     (includes/mlsimport-manual-import-start.php), the same function the
  *     Import Task screen and the setup wizard use. The run is a normal manual
  *     Import Run.
- *   - import-status reads Mlsimport_Import_Task_Execution::status(), the same
+ *   - import-read (action import-status) reads Mlsimport_Import_Task_Execution::status(), the same
  *     record the wp-admin progress bar reads.
  *
- * A web chat cannot wait in the background. run-import therefore answers at
- * once with "started", and import-status answers a later "is it done?". The
+ * A web chat cannot wait in the background. import-change (action run-import) therefore answers at
+ * once with "started", and import-read (action import-status) answers a later "is it done?". The
  * AI checks once and reports; it does not wait in a loop.
  *
  *
- *   - count-task-listings asks the MLS through
+ *   - import-read (action count-task-listings) asks the MLS through
  *     Mlsimport_Admin::mlsimport_make_listing_requests(), the same request the
  *     Import Task screen uses to show how many listings match.
  *
  * Stopping and restarting an import live in mlsimport-mcp-import-control.php.
  *
  * Public interface:
- *   mlsimport_mcp_import_tools()   the tools of this file
- *   mlsimport_mcp_count_task_listings( $input )   tool: count-task-listings
- *   mlsimport_mcp_run_import( $input )      tool: run-import
- *   mlsimport_mcp_import_status( $input )   tool: import-status
+ *   mlsimport_mcp_import_actions()   the tools of this file
+ *   mlsimport_mcp_count_task_listings( $input )   tool: import-read (action count-task-listings)
+ *   mlsimport_mcp_run_import( $input )      tool: import-change (action run-import)
+ *   mlsimport_mcp_import_status( $input )   tool: import-read (action import-status)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -45,16 +45,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_import_tools(): array {
+function mlsimport_mcp_import_actions(): array {
 	$task_id = array(
 		'type'        => 'integer',
-		'description' => 'The import task id returned by create-task.',
+		'description' => 'The import task id returned by import-change (action create-task).',
 	);
 
 	return array(
 		'count-task-listings' => array(
 			'label'       => 'Count the listings a task matches',
-			'description' => 'Reads how many listings at the MLS match an import task. Needs a task from create-task.',
+			'description' => 'Reads how many listings at the MLS match an import task. Needs a task from import-change (action create-task).',
 			'input'       => array( 'task_id' => $task_id ),
 			'required'    => array( 'task_id' ),
 			'callback'    => 'mlsimport_mcp_count_task_listings',
@@ -98,12 +98,12 @@ function mlsimport_mcp_require_task( int $task_id ) {
 	}
 	return new WP_Error(
 		'mlsimport_task_not_found',
-		__( 'That import task does not exist. Create one with create-task first.', 'mlsimport' )
+		__( 'That import task does not exist. Create one with import-change (action create-task) first.', 'mlsimport' )
 	);
 }
 
 /**
- * Tool count-task-listings: how many listings an Import Task matches.
+ * Tool import-read (action count-task-listings): how many listings an Import Task matches.
  *
  * @param array $input {
  *     @type int $task_id Import Task to count for.
@@ -140,7 +140,7 @@ function mlsimport_mcp_count_task_listings( array $input ) {
 }
 
 /**
- * Tool run-import: start importing listings for one Import Task.
+ * Tool import-change (action run-import): start importing listings for one Import Task.
  *
  * The inputs are only the task and how many listings to import. "How many"
  * is required: there is no silent "import everything". The matching count is
@@ -166,7 +166,7 @@ function mlsimport_mcp_run_import( array $input ) {
 	if ( $how_many < 1 ) {
 		return new WP_Error(
 			'mlsimport_how_many_required',
-			__( 'Say how many listings to import. Use count-task-listings to see how many match the task.', 'mlsimport' )
+			__( 'Say how many listings to import. Use import-read (action count-task-listings) to see how many match the task.', 'mlsimport' )
 		);
 	}
 
@@ -183,12 +183,12 @@ function mlsimport_mcp_run_import( array $input ) {
 		'run_id'   => $start['run_id'],
 		'task_id'  => $task_id,
 		'expected' => (int) $start['found'],
-		'note'     => __( 'The import runs in the background. Use import-status once when the client asks whether it is done; do not wait in a loop.', 'mlsimport' ),
+		'note'     => __( 'The import runs in the background. Use import-read (action import-status) once when the client asks whether it is done; do not wait in a loop.', 'mlsimport' ),
 	);
 }
 
 /**
- * Tool import-status: the state of an Import Task's last Import Run.
+ * Tool import-read (action import-status): the state of an Import Task's last Import Run.
  *
  * @param array $input {
  *     @type int $task_id Import Task to report on.
@@ -208,7 +208,7 @@ function mlsimport_mcp_import_status( array $input ) {
 		return array(
 			'state'    => 'none',
 			'finished' => false,
-			'note'     => __( 'This task has no import yet. Start one with run-import.', 'mlsimport' ),
+			'note'     => __( 'This task has no import yet. Start one with import-change (action run-import).', 'mlsimport' ),
 		);
 	}
 

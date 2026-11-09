@@ -4,9 +4,9 @@
  *
  * Each function here is the body of one AI tool, or a helper the task tools
  * share. A tool is a thin wrapper around code the wp-admin screens already use:
- *   - list-filter-values reads Mlsimport_Admin::mlsimport_task_fields(), the
+ *   - import-read (action list-filter-values) reads Mlsimport_Admin::mlsimport_task_fields(), the
  *     field list the Import Task editor draws its form from.
- *   - list-tasks and get-task read the tasks' saved settings and the Status
+ *   - import-read (action list-tasks) and import-read (action get-task) read the tasks' saved settings and the Status
  *     badge of the Import Tasks list (mlsimport_task_health_for_task()).
  *
  * How a filter is stored (the editor's own rule): the filter "City" is the
@@ -16,13 +16,13 @@
  * Changing a task lives in mlsimport-mcp-task-write.php.
  *
  * Public interface:
- *   mlsimport_mcp_task_read_tools()               the tools of this file
+ *   mlsimport_mcp_task_read_actions()               the tools of this file
  *   mlsimport_mcp_task_filter_fields( $mls_id )   the filters an MLS offers
  *   mlsimport_mcp_task_view( $task_id, $full )    one task as a tool reports it
  *   mlsimport_mcp_filter_values_with_labels()     pick-list values as {value, label}
- *   mlsimport_mcp_list_filter_values( $input )    tool: list-filter-values
- *   mlsimport_mcp_list_tasks()                    tool: list-tasks
- *   mlsimport_mcp_get_task( $input )              tool: get-task
+ *   mlsimport_mcp_list_filter_values( $input )    tool: import-read (action list-filter-values)
+ *   mlsimport_mcp_list_tasks()                    tool: import-read (action list-tasks)
+ *   mlsimport_mcp_get_task( $input )              tool: import-read (action get-task)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -40,15 +40,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_task_read_tools(): array {
+function mlsimport_mcp_task_read_actions(): array {
 	return array(
 		'list-filter-values' => array(
 			'label'       => 'Filters and allowed values of an MLS',
-			'description' => 'Reads the filters an import task can use for one MLS Connection (cities, counties, statuses, property types, postal codes ...) and, for the pick-list filters, the values that MLS accepts, each as {value, label}. Show the client the label; send the value to create-task and update-task (some MLSs use codes as values, for example Centris cities).',
+			'description' => 'Reads the filters an import task can use for one MLS Connection (cities, counties, statuses, property types, postal codes ...) and, for the pick-list filters, the values that MLS accepts, each as {value, label}. Show the client the label; send the value to import-change (action create-task) and import-change (action update-task) (some MLSs use codes as values, for example Centris cities).',
 			'input'       => array(
 				'mls_id' => array(
 					'type'        => 'integer',
-					'description' => 'The MLS id of one of the site\'s MLS Connections, from list-mls-connections.',
+					'description' => 'The MLS id of one of the site\'s MLS Connections, from mls-read (action list-mls-connections).',
 				),
 			),
 			'required'    => array( 'mls_id' ),
@@ -57,7 +57,7 @@ function mlsimport_mcp_task_read_tools(): array {
 		),
 		'list-tasks'         => array(
 			'label'       => 'List the import tasks',
-			'description' => 'Reads every import task: its MLS, whether the hourly sync is on, its health (OK, Sync overdue, Stuck, Import failed ...) and the last sync. Use get-task for the filters of one task.',
+			'description' => 'Reads every import task: its MLS, whether the hourly sync is on, its health (OK, Sync overdue, Stuck, Import failed ...) and the last sync. Use import-read (action get-task) for the filters of one task.',
 			'input'       => array(),
 			'required'    => array(),
 			'callback'    => 'mlsimport_mcp_list_tasks',
@@ -69,7 +69,7 @@ function mlsimport_mcp_task_read_tools(): array {
 			'input'       => array(
 				'task_id' => array(
 					'type'        => 'integer',
-					'description' => 'The import task id, from list-tasks or create-task.',
+					'description' => 'The import task id, from import-read (action list-tasks) or import-change (action create-task).',
 				),
 			),
 			'required'    => array( 'task_id' ),
@@ -105,7 +105,7 @@ function mlsimport_mcp_task_filter_fields( int $mls_id ) {
 	if ( '' === (string) mlsimport_get_connection_option( 'mlsimport_mls_metadata_mls_enums', '', $mls_id ) ) {
 		return new WP_Error(
 			'mlsimport_metadata_missing',
-			__( 'The fields of this MLS are not gathered yet. Gather them with gather-metadata first.', 'mlsimport' )
+			__( 'The fields of this MLS are not gathered yet. Gather them with mls-change (action gather-metadata) first.', 'mlsimport' )
 		);
 	}
 
@@ -116,7 +116,7 @@ function mlsimport_mcp_task_filter_fields( int $mls_id ) {
 /**
  * The allowed values of one pick-list filter, each with a readable label.
  *
- * The value is what the task stores and what create-task / update-task
+ * The value is what the task stores and what import-change (action create-task) / import-change (action update-task)
  * accept (the MLS enum key). The label is the enum's own name for it, read
  * with the same rule the Import Task editor uses for its dropdowns
  * (mlsimport_enum_option_label()): Centris stores City as code => name, so
@@ -139,7 +139,7 @@ function mlsimport_mcp_filter_values_with_labels( array $values, array $enum_map
 }
 
 /**
- * Tool list-filter-values: the filters and allowed values of one MLS.
+ * Tool import-read (action list-filter-values): the filters and allowed values of one MLS.
  *
  * Step by step:
  * 1. The editor's field list for that MLS (or the refusal).
@@ -194,7 +194,7 @@ function mlsimport_mcp_list_filter_values( array $input ) {
  *
  * @param int  $task_id Import Task post id.
  * @param bool $full    True to include every saved setting and filter
- *                      (get-task); false for the short row of list-tasks.
+ *                      (import-read (action get-task)); false for the short row of import-read (action list-tasks).
  * @return array The task.
  */
 function mlsimport_mcp_task_view( int $task_id, bool $full ): array {
@@ -237,7 +237,7 @@ function mlsimport_mcp_task_view( int $task_id, bool $full ): array {
 	) : null;
 	$view['use_mls_agent'] = ! empty( get_post_meta( $task_id, 'mlsimport_item_use_mls_agent', true ) );
 
-	// The filters that have a value, under the names list-filter-values gives.
+	// The filters that have a value, under the names import-read (action list-filter-values) gives.
 	$view['filters']    = array();
 	$view['select_all'] = array();
 	$fields             = mlsimport_mcp_task_filter_fields( $mls_id );
@@ -255,7 +255,7 @@ function mlsimport_mcp_task_view( int $task_id, bool $full ): array {
 }
 
 /**
- * Tool list-tasks: every Import Task with its MLS and health.
+ * Tool import-read (action list-tasks): every Import Task with its MLS and health.
  *
  * @return array The tasks, newest first.
  */
@@ -278,7 +278,7 @@ function mlsimport_mcp_list_tasks(): array {
 }
 
 /**
- * Tool get-task: one Import Task with every saved setting and filter.
+ * Tool import-read (action get-task): one Import Task with every saved setting and filter.
  *
  * @param array $input {
  *     @type int $task_id Import Task to read.

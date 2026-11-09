@@ -2,7 +2,7 @@
 /**
  * AI tools (MCP): changing an Import Task.
  *
- * update-task changes the settings of an existing Import Task. It stores them
+ * import-change (action update-task) changes the settings of an existing Import Task. It stores them
  * through mlsimport_task_save_settings() (includes/mlsimport-task-settings.php),
  * the same function the Import Task editor uses, so there is one save path.
  *
@@ -10,7 +10,7 @@
  *   - A pick-list value (a city, a status, a property type ...) is stored the
  *     way the MLS spells it. The AI may send "Orlando"; when the MLS's value
  *     is "ORLANDO" that is what is stored, because the MLS matches the exact
- *     spelling. A value the MLS does not have is refused. create-task uses
+ *     spelling. A value the MLS does not have is refused. import-change (action create-task) uses
  *     the same rule (mlsimport-mcp-tasks.php).
  *   - A setting that is not named in the call keeps its value.
  *   - The task's MLS cannot be changed (the editor's rule): there is no input
@@ -19,9 +19,9 @@
  * Reading a task lives in mlsimport-mcp-task-read.php.
  *
  * Public interface:
- *   mlsimport_mcp_task_write_tools()                          the tools of this file
+ *   mlsimport_mcp_task_write_actions()                          the tools of this file
  *   mlsimport_mcp_match_filter_values( $field, $name, $given ) the MLS's spelling of values
- *   mlsimport_mcp_update_task( $input )                       tool: update-task
+ *   mlsimport_mcp_update_task( $input )                       tool: import-change (action update-task)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -39,18 +39,18 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_task_write_tools(): array {
+function mlsimport_mcp_task_write_actions(): array {
 	$text    = array( 'type' => 'string' );
 	$integer = array( 'type' => 'integer' );
 
 	return array(
 		'update-task' => array(
 			'label'       => 'Change an import task',
-			'description' => 'Changes the settings of an import task. Only the settings you name are changed. Filter names and allowed values come from list-filter-values. The MLS of a task cannot be changed; create a new task for another MLS.',
+			'description' => 'Changes the settings of an import task. Only the settings you name are changed. Filter names and allowed values come from import-read (action list-filter-values). The MLS of a task cannot be changed; create a new task for another MLS.',
 			'input'       => array(
 				'task_id'         => array(
 					'type'        => 'integer',
-					'description' => 'The import task id, from list-tasks or create-task.',
+					'description' => 'The import task id, from import-read (action list-tasks) or import-change (action create-task).',
 				),
 				'title'           => $text,
 				'title_format'    => array(
@@ -74,7 +74,7 @@ function mlsimport_mcp_task_write_tools(): array {
 				),
 				'agent_id'        => array(
 					'type'        => 'integer',
-					'description' => 'The agent (post id) the imported listings are assigned to; 0 removes the agent. On a standalone site the ids come from list-agents.',
+					'description' => 'The agent (post id) the imported listings are assigned to; 0 removes the agent. On a standalone site the ids come from people-read (action list-agents).',
 				),
 				'use_mls_agent'   => array(
 					'type'        => 'boolean',
@@ -91,7 +91,7 @@ function mlsimport_mcp_task_write_tools(): array {
 				),
 				'filters'         => array(
 					'type'                 => 'object',
-					'description'          => 'Filters to set, keyed by the names from list-filter-values. A pick-list filter takes a list of values, a text filter takes text. An empty list or empty text clears the filter.',
+					'description'          => 'Filters to set, keyed by the names from import-read (action list-filter-values). A pick-list filter takes a list of values, a text filter takes text. An empty list or empty text clears the filter.',
 					'additionalProperties' => true,
 				),
 				'select_all'      => array(
@@ -114,7 +114,7 @@ function mlsimport_mcp_task_write_tools(): array {
  * 1. Index the filter's allowed values by their lower-case form.
  * 2. Look each sent value up without regard to letter case and take the
  *    MLS's spelling.
- * 3. Refuse when a value is not one the MLS has, naming list-filter-values.
+ * 3. Refuse when a value is not one the MLS has, naming import-read (action list-filter-values).
  *
  * @param array    $field One filter definition from mlsimport_mcp_task_filter_fields().
  * @param string   $name  The filter name (for the refusal).
@@ -137,7 +137,7 @@ function mlsimport_mcp_match_filter_values( array $field, string $name, array $g
 				'mlsimport_filter_value_unknown',
 				sprintf(
 					/* translators: 1: the value sent, 2: the filter name. */
-					__( '"%1$s" is not a value of the filter %2$s at this MLS. See the allowed values with list-filter-values.', 'mlsimport' ),
+					__( '"%1$s" is not a value of the filter %2$s at this MLS. See the allowed values with import-read (action list-filter-values).', 'mlsimport' ),
 					sanitize_text_field( (string) $value ),
 					$name
 				)
@@ -173,7 +173,7 @@ function mlsimport_mcp_task_filters_posted( array $fields, array $filters, array
 				'mlsimport_filter_unknown',
 				sprintf(
 					/* translators: %s: the filter name sent. */
-					__( '"%s" is not a filter of this MLS. See the filter names with list-filter-values.', 'mlsimport' ),
+					__( '"%s" is not a filter of this MLS. See the filter names with import-read (action list-filter-values).', 'mlsimport' ),
 					sanitize_text_field( (string) $name )
 				)
 			);
@@ -207,7 +207,7 @@ function mlsimport_mcp_task_filters_posted( array $fields, array $filters, array
 }
 
 /**
- * Tool update-task: change the settings of an Import Task.
+ * Tool import-change (action update-task): change the settings of an Import Task.
  *
  * Step by step:
  * 1. The task must exist.
@@ -221,8 +221,8 @@ function mlsimport_mcp_task_filters_posted( array $fields, array $filters, array
  *    a title was sent.
  * 6. Answer with the task as it is saved now.
  *
- * @param array $input See mlsimport_mcp_task_write_tools().
- * @return array|WP_Error The saved task (as get-task), or the refusal.
+ * @param array $input See mlsimport_mcp_task_write_actions().
+ * @return array|WP_Error The saved task (as import-read (action get-task)), or the refusal.
  */
 function mlsimport_mcp_update_task( array $input ) {
 	// Step 1: the task.
@@ -276,7 +276,7 @@ function mlsimport_mcp_update_task( array $input ) {
 		}
 	}
 
-	// Step 4: the filters that were named (the same helper create-task uses).
+	// Step 4: the filters that were named (the same helper import-change (action create-task) uses).
 	$filters    = isset( $input['filters'] ) && is_array( $input['filters'] ) ? $input['filters'] : array();
 	$select_all = isset( $input['select_all'] ) && is_array( $input['select_all'] ) ? $input['select_all'] : array();
 	if ( ! empty( $filters ) || ! empty( $select_all ) ) {

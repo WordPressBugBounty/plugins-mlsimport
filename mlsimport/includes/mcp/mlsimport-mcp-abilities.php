@@ -39,60 +39,19 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string[] Function names; each returns tools keyed by tool name.
  */
 function mlsimport_mcp_tool_areas(): array {
-	$areas = array(
-		'mlsimport_mcp_account_tools',
-		'mlsimport_mcp_connection_tools',
-		'mlsimport_mcp_connection_manage_tools',
-		'mlsimport_mcp_mapping_tools',
-		'mlsimport_mcp_task_tools',
-		'mlsimport_mcp_task_read_tools',
-		'mlsimport_mcp_task_write_tools',
-		'mlsimport_mcp_import_tools',
-		'mlsimport_mcp_import_control_tools',
-		'mlsimport_mcp_duplicates_tools',
-		'mlsimport_mcp_history_tools',
-		'mlsimport_mcp_event_tools',
-		'mlsimport_mcp_notification_tools',
-		'mlsimport_mcp_tools_tab_tools',
-		'mlsimport_mcp_site_tools',
-		'mlsimport_mcp_destructive_tools',
-		'mlsimport_mcp_menu_tools',
-		'mlsimport_mcp_menu_item_tools',
-		'mlsimport_mcp_menu_item_edit_tools',
-		'mlsimport_mcp_menu_delete_tools',
-		'mlsimport_mcp_menu_location_tools',
-		'mlsimport_mcp_page_tools',
-		'mlsimport_mcp_front_page_tools',
-		'mlsimport_mcp_page_delete_tools',
-		'mlsimport_mcp_media_tools',
-		'mlsimport_mcp_site_identity_tools',
-		'mlsimport_mcp_post_tools',
-		'mlsimport_mcp_post_manage_tools',
-		'mlsimport_mcp_custom_css_tools',
-	);
+	$areas = array( 'mlsimport_mcp_common_grouped_tools' );
 
 	// The Elementor tools exist only while Elementor is active: they read and
 	// write a page's Elementor document through Elementor itself.
 	if ( class_exists( '\Elementor\Plugin' ) ) {
-		$areas[] = 'mlsimport_mcp_elementor_tools';
-		$areas[] = 'mlsimport_mcp_elementor_controls_tools';
-		$areas[] = 'mlsimport_mcp_elementor_add_tools';
-		$areas[] = 'mlsimport_mcp_elementor_edit_tools';
-		$areas[] = 'mlsimport_mcp_elementor_page_tools';
+		$areas[] = 'mlsimport_mcp_elementor_grouped_tools';
 	}
 
 	// The standalone tools exist only when the site runs in standalone mode
 	// (theme 990): only there does the plugin own the property pages, the
 	// agents, the design settings and the page blocks.
 	if ( mlsimport_is_standalone_mode() ) {
-		$areas[] = 'mlsimport_mcp_standalone_listing_tools';
-		$areas[] = 'mlsimport_mcp_standalone_listing_edit_tools';
-		$areas[] = 'mlsimport_mcp_standalone_listing_delete_tools';
-		$areas[] = 'mlsimport_mcp_standalone_people_tools';
-		$areas[] = 'mlsimport_mcp_standalone_people_write_tools';
-		$areas[] = 'mlsimport_mcp_standalone_site_tools';
-		$areas[] = 'mlsimport_mcp_standalone_page_tools';
-		$areas[] = 'mlsimport_mcp_standalone_page_edit_tools';
+		$areas[] = 'mlsimport_mcp_standalone_grouped_tools';
 	}
 	return $areas;
 }
@@ -103,7 +62,8 @@ function mlsimport_mcp_tool_areas(): array {
  * Each entry: label, description, input (JSON-schema properties), required
  * (input names), callback (the tool body), changes (true when the tool
  * changes something; false for a read) and, optionally, destructive (true
- * when the tool deletes something).
+ * when the tool deletes something) and grouped (true when one tool holds
+ * several actions picked by an action input).
  *
  * @return array<string, array<string, mixed>>
  */
@@ -186,9 +146,11 @@ function mlsimport_mcp_register_abilities(): void {
 		// Step 2: the body, with the AI Activity record for changing tools.
 		$callback                 = $definition['callback'];
 		$changes                  = (bool) $definition['changes'];
-		$args['execute_callback'] = static function ( $input = array() ) use ( $tool, $callback, $changes ) {
+		$grouped                  = ! empty( $definition['grouped'] );
+		$args['execute_callback'] = static function ( $input = array() ) use ( $tool, $callback, $changes, $grouped ) {
 			if ( $changes ) {
-				mlsimport_ai_activity_record( $tool );
+				// A grouped tool also names its action: the schema allows only listed names.
+				mlsimport_ai_activity_record( $grouped && isset( $input['action'] ) ? $tool . ':' . $input['action'] : $tool );
 			}
 			return call_user_func( $callback, is_array( $input ) ? $input : array() );
 		};

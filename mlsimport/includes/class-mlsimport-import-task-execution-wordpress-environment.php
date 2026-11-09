@@ -54,9 +54,9 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 		update_option( $this->run_option_name( $run_id ), $run, false );
 
 		$lock = $this->lock_from_run( $run );
-		if ( ! add_option( self::LOCK_OPTION, $lock, '', false ) ) {
-			$current = get_option( self::LOCK_OPTION, array() );
-			if ( ! is_array( $current ) || (int) ( $current['activity_at'] ?? 0 ) > $stale_before ) {
+		if ( ! $this->insert_lock( $lock ) ) {
+			$current = self::read_lock();
+			if ( array() === $current || (int) ( $current['activity_at'] ?? 0 ) > $stale_before ) {
 				delete_option( $this->run_option_name( $run_id ) );
 				return false;
 			}
@@ -78,8 +78,40 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 
 	/** {@inheritDoc} */
 	public function owns_run( string $run_id ): bool {
-		$lock = get_option( self::LOCK_OPTION, array() );
-		return is_array( $lock ) && hash_equals( (string) ( $lock['run_id'] ?? '' ), $run_id );
+		$lock = self::read_lock();
+		return hash_equals( (string) ( $lock['run_id'] ?? '' ), $run_id );
+	}
+
+	/**
+	 * Read the site-wide slot straight from the database (issue #403).
+	 *
+	 * The slot must never be read through get_option(). On a site with a
+	 * persistent object cache, WordPress keeps a shared list of options known
+	 * to be missing. A request that loaded that list while the slot was empty
+	 * can save it back after a task claimed the slot; from then on get_option()
+	 * answers "missing" without asking the database, and the running task
+	 * believed it lost the slot after its first listing (the per-listing
+	 * runtime flush made the next read come from the shared cache).
+	 *
+	 * Static and public so the hourly watchdog (mlsimport.php) and the import
+	 * health check read the slot through this same rule.
+	 *
+	 * Step by step:
+	 *   1. Select the one option row by name.
+	 *   2. Unserialize it; anything that is not an array is "no slot".
+	 *
+	 * @return array<string, mixed> Lock value, or an empty array when no run holds the slot.
+	 */
+	public static function read_lock(): array {
+		global $wpdb;
+		$raw = $wpdb->get_var(
+			$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", self::LOCK_OPTION )
+		);
+		if ( null === $raw ) {
+			return array();
+		}
+		$lock = maybe_unserialize( $raw );
+		return is_array( $lock ) ? $lock : array();
 	}
 
 	/** {@inheritDoc} */
@@ -90,7 +122,7 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 			return;
 		}
 
-		update_option( self::LOCK_OPTION, $this->lock_from_run( $run ), false );
+		$this->write_lock( $this->lock_from_run( $run ) );
 		$this->write_task_status( $run, array() );
 	}
 
@@ -126,7 +158,7 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 				);
 			}
 			$this->write_task_status( $run, $result );
-			delete_option( self::LOCK_OPTION );
+			$this->release_lock();
 		}
 		delete_option( $this->run_option_name( $run_id ) );
 	}
@@ -402,8 +434,8 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 
 	/** {@inheritDoc} */
 	public function request_stop( int $task_id ): bool {
-		$lock = get_option( self::LOCK_OPTION, array() );
-		if ( ! is_array( $lock ) || $task_id !== (int) ( $lock['task_id'] ?? 0 ) ) {
+		$lock = self::read_lock();
+		if ( $task_id !== (int) ( $lock['task_id'] ?? 0 ) ) {
 			return false;
 		}
 		$run_id                = (string) $lock['run_id'];
@@ -431,7 +463,7 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 				'error'  => '',
 			)
 		);
-		delete_option( self::LOCK_OPTION );
+		$this->release_lock();
 		return true;
 	}
 
@@ -487,8 +519,8 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 	 * @return array<string, mixed> Active run record or empty array.
 	 */
 	public function read_active_run( int $task_id ): array {
-		$lock = get_option( self::LOCK_OPTION, array() );
-		if ( ! is_array( $lock ) || $task_id !== (int) ( $lock['task_id'] ?? 0 ) ) {
+		$lock = self::read_lock();
+		if ( $task_id !== (int) ( $lock['task_id'] ?? 0 ) ) {
 			return array();
 		}
 		return $this->read_run( (string) ( $lock['run_id'] ?? '' ) );
@@ -525,6 +557,63 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 	/** {@inheritDoc} */
 	public function advance_last_successful_sync_time( int $task_id, int $completed_at ): void {
 		update_post_meta( $task_id, 'mlsimport_last_date', wp_date( 'Y-m-d\\TH:i', $completed_at - 7200 ) );
+	}
+
+	/**
+	 * Claim the empty slot with one atomic database insert (issue #403).
+	 *
+	 * The unique key on option_name is the gate: when a row already exists the
+	 * insert is ignored and nothing changes. add_option() is not used because,
+	 * when the shared "missing options" cache lists the slot, it skips its
+	 * existence check and overwrites the row another task holds.
+	 *
+	 * @param array<string, int|string> $lock Compact lock value.
+	 * @return bool Whether this request created the row.
+	 */
+	private function insert_lock( array $lock ): bool {
+		global $wpdb;
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+				self::LOCK_OPTION,
+				maybe_serialize( $lock )
+			)
+		);
+		return 1 === $inserted;
+	}
+
+	/**
+	 * Refresh the slot's heartbeat straight in the database (issue #403).
+	 *
+	 * Only the owner calls this (update_run checks owns_run first), so a plain
+	 * update by name is enough.
+	 *
+	 * @param array<string, int|string> $lock Compact lock value.
+	 * @return void
+	 */
+	private function write_lock( array $lock ): void {
+		global $wpdb;
+		$wpdb->update(
+			$wpdb->options,
+			array( 'option_value' => maybe_serialize( $lock ) ),
+			array( 'option_name' => self::LOCK_OPTION ),
+			array( '%s' ),
+			array( '%s' )
+		);
+	}
+
+	/**
+	 * Release the slot straight in the database (issue #403).
+	 *
+	 * Also drops the option's own cache entry so a reader that still goes
+	 * through get_option() does not see the released slot as held.
+	 *
+	 * @return void
+	 */
+	private function release_lock(): void {
+		global $wpdb;
+		$wpdb->delete( $wpdb->options, array( 'option_name' => self::LOCK_OPTION ), array( '%s' ) );
+		wp_cache_delete( self::LOCK_OPTION, 'options' );
 	}
 
 	/**

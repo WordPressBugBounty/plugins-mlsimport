@@ -5,8 +5,8 @@
  * The menu tools take a "type": classic (Appearance -> Menus, the default)
  * or navigation (a block theme's Navigation menu, see
  * mlsimport-mcp-navigation.php). This file decides which one a call means
- * (mlsimport_mcp_menu_kind()) and does the navigation side of create-menu,
- * update-menu and delete-menu; the items are in mlsimport-mcp-navigation-items.php.
+ * (mlsimport_mcp_menu_kind()) and does the navigation side of menus-change (action create-menu),
+ * menus-change (action update-menu) and site-delete (action delete-menu); the items are in mlsimport-mcp-navigation-items.php.
  *
  * A Navigation menu is saved by writing its blocks back as block markup
  * (mlsimport_mcp_navigation_save()): an item with children becomes a
@@ -17,9 +17,9 @@
  *   mlsimport_mcp_menu_kind( $input )                 'classic' or 'navigation', or the refusal
  *   mlsimport_mcp_navigation_require( $menu_id )      the Navigation menu, or the refusal
  *   mlsimport_mcp_navigation_save( $post, $nodes, $children )   write the blocks back, answer the menu
- *   mlsimport_mcp_navigation_create( $input )         create-menu, type navigation
- *   mlsimport_mcp_navigation_update( $input )         update-menu, type navigation
- *   mlsimport_mcp_navigation_delete( $input )         delete-menu, type navigation
+ *   mlsimport_mcp_navigation_create( $input )         menus-change (action create-menu), type navigation
+ *   mlsimport_mcp_navigation_update( $input )         menus-change (action update-menu), type navigation
+ *   mlsimport_mcp_navigation_delete( $input )         site-delete (action delete-menu), type navigation
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -38,7 +38,7 @@ function mlsimport_mcp_menu_type_input(): array {
 	return array(
 		'type'        => 'string',
 		'enum'        => array( 'classic', 'navigation' ),
-		'description' => 'classic (Appearance -> Menus, the default) or navigation (a block theme\'s Navigation menu), as list-menus shows the menu.',
+		'description' => 'classic (Appearance -> Menus, the default) or navigation (a block theme\'s Navigation menu), as site-read (action list-menus) shows the menu.',
 	);
 }
 
@@ -81,7 +81,7 @@ function mlsimport_mcp_menu_kind( array $input, string $key = 'type' ) {
 function mlsimport_mcp_navigation_require( int $menu_id ) {
 	$post = $menu_id > 0 ? get_post( $menu_id ) : null;
 	if ( ! $post || 'wp_navigation' !== $post->post_type || 'publish' !== $post->post_status ) {
-		return new WP_Error( 'mlsimport_menu_unknown', __( 'There is no Navigation menu with that id. Read the menus with list-menus.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_menu_unknown', __( 'There is no Navigation menu with that id. Read the menus with site-read (action list-menus).', 'mlsimport' ) );
 	}
 	return $post;
 }
@@ -92,7 +92,7 @@ function mlsimport_mcp_navigation_require( int $menu_id ) {
  * @param WP_Post $post     The Navigation menu.
  * @param array   $nodes    index => name, attrs, block (see mlsimport_mcp_navigation_nodes()).
  * @param array   $children parent index => child indexes in order.
- * @return array|WP_Error The menu as list-menus shows it, or the refusal.
+ * @return array|WP_Error The menu as site-read (action list-menus) shows it, or the refusal.
  */
 function mlsimport_mcp_navigation_save( $post, array $nodes, array $children ) {
 	// One block per node, children first (depth first), links and submenus rebuilt.

@@ -12,6 +12,7 @@
  *                         when it is large — so the browser never loads the whole
  *                         feed. Panning/zooming refetches (debounced).
  *
+ * Featured listings carry a modifier class on individual pins; clusters keep their normal style.
  * No jQuery. Info-card markup matches the single-property map (mlsimport-property-map.js).
  */
 ( function () {
@@ -66,7 +67,9 @@
 	 * @return {string} Price-pin markup (a bullet when there's no price).
 	 */
 	function pinHTML( m ) {
-		return '<span class="mlsimport-map-pin">' + esc( shortPrice( m.price ) || '•' ) + '</span>';
+		// Both Map and Half Map use this renderer and the same saved colour token.
+		var featuredClass = m.featured ? ' mlsimport-map-pin--featured' : '';
+		return '<span class="mlsimport-map-pin' + featuredClass + '">' + esc( shortPrice( m.price ) || '•' ) + '</span>';
 	}
 
 	// 4928 → "4.9k", 120 → "120". Keeps the cluster bubble readable at any count.

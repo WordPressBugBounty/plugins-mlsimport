@@ -148,7 +148,6 @@ function mlsimport_telemetry_gather_connection_workload( array $records, array $
             'value' => (string) $mls_id,
             ),
             ),
-            'mlsimport_include_hidden' => true,
             )
         );
         $workload[ $mls_id ]['listings'] = (int) $provenance_query->found_posts;

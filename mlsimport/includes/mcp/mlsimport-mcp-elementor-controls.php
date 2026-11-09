@@ -8,7 +8,7 @@
  * responsive one, a value per device stored under the control name with a
  * device suffix (padding, padding_tablet, padding_mobile). The AI writes
  * element settings in exactly these names, so this file lists them
- * (list-elementor-controls) and checks the names the write tools are sent.
+ * (elementor-read (action controls)) and checks the names the write tools are sent.
  *
  * Elementor's own detail handled here and nowhere else: outside its editor
  * Elementor keeps the Style and Advanced tab controls in a separate store
@@ -19,12 +19,12 @@
  * control plus an active device suffix.
  *
  * Public interface:
- *   mlsimport_mcp_elementor_controls_tools()              the tools of this file
+ *   mlsimport_mcp_elementor_controls_actions()              the actions of this file
  *   mlsimport_mcp_elementor_stack( $element )             the element type, or the refusal
  *   mlsimport_mcp_elementor_devices()                     the non-desktop devices
  *   mlsimport_mcp_elementor_control_rows( $stack )        the settings, one row each
  *   mlsimport_mcp_elementor_settings_check( $stack, $settings )  refuse unknown names
- *   mlsimport_mcp_list_elementor_controls( $input )       tool: list-elementor-controls
+ *   mlsimport_mcp_list_elementor_controls( $input )       tool: elementor-read (action controls)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -38,15 +38,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 const MLSIMPORT_MCP_ELEMENTOR_UI_CONTROLS = array( 'section', 'tab', 'tabs', 'heading', 'divider', 'raw_html', 'notice', 'alert', 'deprecated_notice', 'button' );
 
 /**
- * The AI tools of this file, as the tool list expects them.
+ * The actions of this file, as mlsimport_mcp_elementor_actions() expects them.
  *
- * @return array<string, array<string, mixed>> Tools keyed by tool name.
+ * @return array<string, array<string, mixed>> Actions keyed by action name.
  */
-function mlsimport_mcp_elementor_controls_tools(): array {
+function mlsimport_mcp_elementor_controls_actions(): array {
 	return array(
-		'list-elementor-controls' => array(
+		'controls' => array(
 			'label'       => 'Settings of an Elementor element type',
-			'description' => 'Lists the settings an Elementor element type takes (its controls, Style and Advanced tabs included): the name to use in add-elementor-element and update-elementor-element, its type, its tab, its choices and whether it is responsive. A responsive setting takes a value per device: the name alone is desktop, the name plus _tablet or _mobile the other devices. element is container, section, column or a widget name such as heading, text-editor, image, button, spacer or mlsimport-search-form.',
+			'description' => 'Lists the settings an Elementor element type takes (its controls, Style and Advanced tabs included): the name to use in elementor-change (action add) and elementor-change (action update), its type, its tab, its choices and whether it is responsive. A responsive setting takes a value per device: the name alone is desktop, the name plus _tablet or _mobile the other devices. element is container, section, column or a widget name such as heading, text-editor, image, button, spacer or mlsimport-search-form.',
 			'input'       => array(
 				'element' => array(
 					'type'        => 'string',
@@ -208,12 +208,12 @@ function mlsimport_mcp_elementor_settings_check( $stack, array $settings ) {
 	return new WP_Error(
 		'mlsimport_elementor_setting_unknown',
 		/* translators: 1: the element type, 2: the unknown settings. */
-		sprintf( __( 'A %1$s has no setting %2$s. list-elementor-controls names its settings.', 'mlsimport' ), $stack->get_name(), implode( ', ', $unknown ) )
+		sprintf( __( 'A %1$s has no setting %2$s. elementor-read (action controls) names its settings.', 'mlsimport' ), $stack->get_name(), implode( ', ', $unknown ) )
 	);
 }
 
 /**
- * Tool list-elementor-controls: the settings of an element type.
+ * Tool elementor-read (action controls): the settings of an element type.
  *
  * @param array $input The tool input: element (container, section, column or a widget name), search.
  * @return array|WP_Error The element, its settings and the device suffixes, or the refusal.

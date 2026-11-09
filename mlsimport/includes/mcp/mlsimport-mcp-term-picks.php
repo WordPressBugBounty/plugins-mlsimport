@@ -89,7 +89,7 @@ function mlsimport_mcp_term_picks( string $taxonomy, $raw ) {
 				'mlsimport_term_unknown',
 				sprintf(
 					/* translators: 1: the value sent, 2: the taxonomy name. */
-					__( '"%1$s" is not one of the %2$s on this site. list-delete-terms names them with their ids.', 'mlsimport' ),
+					__( '"%1$s" is not one of the %2$s on this site. settings-read (action list-delete-terms) names them with their ids.', 'mlsimport' ),
 					sanitize_text_field( $value ),
 					$object ? $object->labels->name : $taxonomy
 				)

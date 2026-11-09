@@ -238,8 +238,11 @@ function mlsimport_property_schema_script( int $id = 0 ): string {
 	if ( empty( $schema ) ) {
 		return '';
 	}
+	// Titles, descriptions, agent names and addresses come from the MLS feed.
+	// JSON_HEX_TAG writes < and > as unicode escapes, so a value holding a closing
+	// script tag cannot end this block. The JSON still decodes to the same text.
 	return '<script type="application/ld+json">'
-		. wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE )
+		. wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG )
 		. '</script>' . "\n";
 }
 
@@ -262,5 +265,5 @@ function mlsimport_property_print_schema(): void {
 		return;
 	}
 
-	echo mlsimport_property_schema_script( $id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-LD; wp_json_encode escapes content.
+	echo mlsimport_property_schema_script( $id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-LD; JSON_HEX_TAG in mlsimport_property_schema_script() encodes < and >.
 }

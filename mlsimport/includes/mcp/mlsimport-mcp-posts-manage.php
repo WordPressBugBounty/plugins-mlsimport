@@ -3,17 +3,17 @@
  * AI tools (MCP): post categories and deleting a post.
  *
  * The categories (Posts -> Categories) group the blog posts: a blog row can
- * show one category (Buying, Selling, Market news). list-categories reads
- * them, create-category adds one; create-post and update-post attach them.
- * delete-post trashes a post with the same two-call confirmation every
+ * show one category (Buying, Selling, Market news). site-read (action list-categories) reads
+ * them, content-change (action create-category) adds one; content-change (action create-post) and content-change (action update-post) attach them.
+ * site-delete (action delete-post) trashes a post with the same two-call confirmation every
  * deleting tool has (mlsimport-mcp-confirm.php).
  *
  * Public interface:
- *   mlsimport_mcp_post_manage_tools()           the tools of this file
+ *   mlsimport_mcp_post_manage_actions()           the tools of this file
  *   mlsimport_mcp_category_summary( $term )     one category, as the tools answer it
- *   mlsimport_mcp_list_categories( $input )     tool: list-categories
- *   mlsimport_mcp_create_category( $input )     tool: create-category
- *   mlsimport_mcp_delete_post( $input )         tool: delete-post
+ *   mlsimport_mcp_list_categories( $input )     tool: site-read (action list-categories)
+ *   mlsimport_mcp_create_category( $input )     tool: content-change (action create-category)
+ *   mlsimport_mcp_delete_post( $input )         tool: site-delete (action delete-post)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -28,11 +28,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_post_manage_tools(): array {
+function mlsimport_mcp_post_manage_actions(): array {
 	return array(
 		'list-categories' => array(
 			'label'       => 'List the post categories',
-			'description' => 'Reads the blog post categories (Posts -> Categories): category_id, name, slug, parent, description and how many posts each has. These are the names create-post and update-post take, and the one a blog row can be limited to.',
+			'description' => 'Reads the blog post categories (Posts -> Categories): category_id, name, slug, parent, description and how many posts each has. These are the names content-change (action create-post) and content-change (action update-post) take, and the one a blog row can be limited to.',
 			'input'       => array(),
 			'required'    => array(),
 			'callback'    => 'mlsimport_mcp_list_categories',
@@ -46,7 +46,7 @@ function mlsimport_mcp_post_manage_tools(): array {
 				'slug'        => array( 'type' => 'string' ),
 				'parent'      => array(
 					'type'        => 'integer',
-					'description' => 'The category_id to sit under, from list-categories; 0 = top level.',
+					'description' => 'The category_id to sit under, from site-read (action list-categories); 0 = top level.',
 				),
 				'description' => array( 'type' => 'string' ),
 			),
@@ -56,11 +56,11 @@ function mlsimport_mcp_post_manage_tools(): array {
 		),
 		'delete-post'     => array(
 			'label'       => 'Delete a blog post',
-			'description' => 'Moves one post from list-posts to the trash, or with permanently = true deletes it for good. Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.',
+			'description' => 'Moves one post from site-read (action list-posts) to the trash, or with permanently = true deletes it for good. Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.',
 			'input'       => array(
 				'post_id'           => array(
 					'type'        => 'integer',
-					'description' => 'The post id, from list-posts.',
+					'description' => 'The post id, from site-read (action list-posts).',
 				),
 				'permanently'       => array(
 					'type'        => 'boolean',
@@ -80,7 +80,7 @@ function mlsimport_mcp_post_manage_tools(): array {
 }
 
 /**
- * Tool delete-post: one post to the trash or deleted for good (two calls).
+ * Tool site-delete (action delete-post): one post to the trash or deleted for good (two calls).
  *
  * Step by step:
  * 1. The post must exist.
@@ -144,7 +144,7 @@ function mlsimport_mcp_category_summary( $term ): array {
 }
 
 /**
- * Tool list-categories: every post category, by name.
+ * Tool site-read (action list-categories): every post category, by name.
  *
  * @param array $input Unused: the tool takes no input.
  * @return array categories.
@@ -167,13 +167,13 @@ function mlsimport_mcp_list_categories( array $input = array() ): array {
 }
 
 /**
- * Tool create-category: a new post category.
+ * Tool content-change (action create-category): a new post category.
  *
  * Step by step:
  * 1. A parent, when sent, must be an existing category.
  * 2. Insert the term the way Posts -> Categories does; WordPress refuses a
  *    name or slug that already exists.
- * 3. Answer with the category as list-categories shows it.
+ * 3. Answer with the category as site-read (action list-categories) shows it.
  *
  * @param array $input name, slug, parent, description.
  * @return array|WP_Error The category, or the refusal.
@@ -182,7 +182,7 @@ function mlsimport_mcp_create_category( array $input ) {
 	// Step 1.
 	$parent = (int) ( $input['parent'] ?? 0 );
 	if ( $parent > 0 && ! term_exists( $parent, 'category' ) ) {
-		return new WP_Error( 'mlsimport_category_unknown', __( 'parent must be 0 or a category_id from list-categories.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_category_unknown', __( 'parent must be 0 or a category_id from site-read (action list-categories).', 'mlsimport' ) );
 	}
 
 	// Step 2.

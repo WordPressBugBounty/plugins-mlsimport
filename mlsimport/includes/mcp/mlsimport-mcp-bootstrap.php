@@ -192,7 +192,12 @@ function mlsimport_mcp_boot(): void {
 	require_once $directory . 'mlsimport-mcp-standalone-listing-delete.php';
 	require_once $directory . 'mlsimport-mcp-standalone-people.php';
 	require_once $directory . 'mlsimport-mcp-standalone-people-write.php';
+	require_once $directory . 'mlsimport-mcp-saved-searches.php';
+	// Same homeowner submission pipeline, exposed as an administrator MCP tool.
+	require_once $directory . 'mlsimport-mcp-home-comparison.php';
+	require_once $directory . 'mlsimport-mcp-market-report.php';
 	require_once $directory . 'mlsimport-mcp-standalone-site.php';
+	require_once $directory . 'mlsimport-mcp-design-follow-up.php';
 	require_once $directory . 'mlsimport-mcp-term-picks.php';
 	require_once $directory . 'mlsimport-mcp-standalone-pages.php';
 	require_once $directory . 'mlsimport-mcp-standalone-pages-elementor.php';
@@ -207,6 +212,10 @@ function mlsimport_mcp_boot(): void {
 	require_once $directory . 'mlsimport-mcp-elementor-add.php';
 	require_once $directory . 'mlsimport-mcp-elementor-edit.php';
 	require_once $directory . 'mlsimport-mcp-elementor-page.php';
+	require_once $directory . 'mlsimport-mcp-tool-groups.php';
+	require_once $directory . 'mlsimport-mcp-elementor-grouped.php';
+	require_once $directory . 'mlsimport-mcp-standalone-grouped.php';
+	require_once $directory . 'mlsimport-mcp-common-grouped.php';
 	require_once $directory . 'mlsimport-mcp-media.php';
 	require_once $directory . 'mlsimport-mcp-site-identity.php';
 	require_once $directory . 'mlsimport-mcp-posts-fields.php';

@@ -142,8 +142,10 @@ function mlsimport_cron_heartbeat_check( $now = null ) {
  */
 function mlsimport_import_health_watch_manual_run( $now = null ) {
 	$now  = null === $now ? time() : intval( $now );
-	$lock = get_option( 'mlsimport_import_run_lock', array() );
-	if ( ! is_array( $lock ) || empty( $lock['run_id'] ) ) {
+	// Read straight from the database (issue #403): a wrong "missing option"
+	// cache entry on a Redis site made get_option() hide a held slot.
+	$lock = Mlsimport_Import_Task_Execution_WordPress_Environment::read_lock();
+	if ( empty( $lock['run_id'] ) ) {
 		return;
 	}
 

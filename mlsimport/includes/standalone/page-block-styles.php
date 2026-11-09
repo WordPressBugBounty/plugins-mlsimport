@@ -155,11 +155,19 @@ add_filter( 'mlsimport_page_block_html', 'mlsimport_page_block_styles_wrap', 10,
  * editor keeps it when a page is saved by hand (the editor scripts declare
  * the same attribute).
  *
+ * The filter runs for every block any plugin registers, some before init.
+ * Other plugins' blocks return at once, so they never build the page block
+ * list, whose labels go through __() and would load our translations too
+ * early.
+ *
  * @param array  $args Block type registration args.
  * @param string $name Block name, for example mlsimport/item-list.
  * @return array The args, with the attribute on the blocks that have styles.
  */
 function mlsimport_page_block_styles_attribute( array $args, string $name ): array {
+	if ( 0 !== strpos( $name, 'mlsimport/' ) ) {
+		return $args;
+	}
 	foreach ( mlsimport_page_block_style_blocks() as $slug ) {
 		if ( 'mlsimport/' . str_replace( '_', '-', $slug ) === $name ) {
 			$args['attributes']['styles'] = array(

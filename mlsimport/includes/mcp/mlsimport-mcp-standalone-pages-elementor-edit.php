@@ -8,7 +8,7 @@
  * widgetType is mlsimport-<slug with dashes> for a registered page block.
  * This file walks the tree in page order, counting only those widgets, so a
  * "position" (1 is the first plugin block on the page) means the same to
- * page-blocks, update-page-block and remove-page-block. It also translates
+ * design-read (action page-blocks), design-change (action update-page-block) and standalone-delete (action remove-page-block). It also translates
  * between the AI's names and Elementor's: the widget settings follow the
  * conventions of mlsimport_mcp_elementor_settings() (see
  * mlsimport-mcp-standalone-pages-elementor.php), read back here; the style

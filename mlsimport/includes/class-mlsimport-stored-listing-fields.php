@@ -7,6 +7,8 @@
  * taxonomy mapping, labels, administrator visibility, and configured ordering.
  * It performs no WordPress writes; the listing module passes its projection to
  * the persistence boundary and the active theme adapter.
+ * Private agent-only fields are excluded even when old selections or custom
+ * mappings still enable them. SaaS-produced backend meta is a separate path.
  *
  * @package MLSImport
  */
@@ -14,6 +16,8 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/mlsimport-agent-only-fields.php';
 
 /**
  * Convert raw extra_meta into common and theme-specific persistence groups.
@@ -54,10 +58,12 @@ final class Mlsimport_Stored_Listing_Fields {
 			? $configuration['mls-fields-admin']
 			: array();
 		$order = $this->order_map( $configuration['field_order'] ?? array() );
+		$private_fields = mlsimport_agent_only_fields();
 
 		foreach ( $extra as $field => $raw_value ) {
 			$field = (string) $field;
-			if ( 1 !== (int) ( $selected[ $field ] ?? 0 ) ) {
+			// Apply privacy before either a custom destination or theme extra field.
+			if ( in_array( $field, $private_fields, true ) || 1 !== (int) ( $selected[ $field ] ?? 0 ) ) {
 				continue;
 			}
 

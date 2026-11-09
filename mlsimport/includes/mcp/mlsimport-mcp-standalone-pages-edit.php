@@ -4,25 +4,25 @@
  * blocks a page already has.
  *
  * Three tools for the owner who had the AI add a block and now wants it
- * different: page-blocks reads what is on the page, update-page-block
- * changes one block's options (the names of list-page-blocks) and its look
+ * different: design-read (action page-blocks) reads what is on the page, design-change (action update-page-block)
+ * changes one block's options (the names of design-read (action list-page-blocks)) and its look
  * (the style options of mlsimport_page_block_style_options(): colors and
- * sizes of the listing cards), remove-page-block takes one block away. The
+ * sizes of the listing cards), standalone-delete (action remove-page-block) takes one block away. The
  * AI never says which builder the page uses; the page says it, as in
- * add-page-blocks: an Elementor page is read and written through its
+ * design-change (action add-page-blocks): an Elementor page is read and written through its
  * document (mlsimport-mcp-standalone-pages-elementor-edit.php), any other
  * page through its block content (mlsimport-mcp-standalone-pages-gutenberg.php).
  * A block is named by its position: 1 is the first plugin block on the page,
- * in page order, as page-blocks lists them. This file holds the tool list,
+ * in page order, as design-read (action page-blocks) lists them. This file holds the tool list,
  * the shared checks and the read tool; the two change tools are in
  * mlsimport-mcp-standalone-pages-update.php.
  *
  * Public interface:
- *   mlsimport_mcp_standalone_page_edit_tools()             the tools of this file
+ *   mlsimport_mcp_standalone_page_edit_actions()             the tools of this file
  *   mlsimport_mcp_page( $input )                           the page of page_id, or the refusal
  *   mlsimport_mcp_page_block_styles_input( $slug, $styles ) check the styles sent
  *   mlsimport_mcp_page_block_rows( $page )                 the plugin blocks of a page
- *   mlsimport_mcp_page_blocks( $input )                    tool: page-blocks
+ *   mlsimport_mcp_page_blocks( $input )                    tool: design-read (action page-blocks)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -41,19 +41,19 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_standalone_page_edit_tools(): array {
+function mlsimport_mcp_standalone_page_edit_actions(): array {
 	$page_id  = array(
 		'type'        => 'integer',
 		'description' => 'The id of the page.',
 	);
 	$position = array(
 		'type'        => 'integer',
-		'description' => 'The position of the block on the page, from page-blocks (1 is the first plugin block).',
+		'description' => 'The position of the block on the page, from design-read (action page-blocks) (1 is the first plugin block).',
 	);
 	return array(
 		'page-blocks'       => array(
 			'label'       => 'Blocks on a page',
-			'description' => 'Reads the plugin\'s page blocks on one page, in page order: each with its position, its options, its style options (colors and sizes of the listing cards) and their current values. Use it before update-page-block or remove-page-block. The page builder is read from the page itself.',
+			'description' => 'Reads the plugin\'s page blocks on one page, in page order: each with its position, its options, its style options (colors and sizes of the listing cards) and their current values. Use it before design-change (action update-page-block) or standalone-delete (action remove-page-block). The page builder is read from the page itself.',
 			'input'       => array( 'page_id' => $page_id ),
 			'required'    => array( 'page_id' ),
 			'callback'    => 'mlsimport_mcp_page_blocks',
@@ -61,7 +61,7 @@ function mlsimport_mcp_standalone_page_edit_tools(): array {
 		),
 		'update-page-block' => array(
 			'label'       => 'Change a block on a page',
-			'description' => 'Changes one plugin block on a page, found by its position from page-blocks. The options you name change (names from list-page-blocks), the styles you name change (names and current values from page-blocks: a color is a hex value like #2a7f62, a size a whole number of pixels, an empty value removes that style). Everything else stays. A term picker option (mlsimport_city, mlsimport_property_type ... on the Categories blocks) takes a list of term names, slugs or ids; the answer lists the terms it holds. Works the same on an Elementor page and on a block editor page.',
+			'description' => 'Changes one plugin block on a page, found by its position from design-read (action page-blocks). The options you name change (names from design-read (action list-page-blocks)), the styles you name change (names and current values from design-read (action page-blocks): a color is a hex value like #2a7f62, a size a whole number of pixels, an empty value removes that style). Everything else stays. A term picker option (mlsimport_city, mlsimport_property_type ... on the Categories blocks) takes a list of term names, slugs or ids; the answer lists the terms it holds. Works the same on an Elementor page and on a block editor page.',
 			'input'       => array(
 				'page_id'  => $page_id,
 				'position' => $position,
@@ -82,7 +82,7 @@ function mlsimport_mcp_standalone_page_edit_tools(): array {
 		),
 		'remove-page-block' => array(
 			'label'       => 'Remove a block from a page',
-			'description' => 'Removes one plugin block from a page, found by its position from page-blocks. The rest of the page stays.',
+			'description' => 'Removes one plugin block from a page, found by its position from design-read (action page-blocks). The rest of the page stays.',
 			'input'       => array(
 				'page_id'  => $page_id,
 				'position' => $position,
@@ -170,7 +170,7 @@ function mlsimport_mcp_page_block_rows( WP_Post $page ): array {
 }
 
 /**
- * Tool page-blocks: the plugin's blocks on a page, with options and styles.
+ * Tool design-read (action page-blocks): the plugin's blocks on a page, with options and styles.
  *
  * @param array $input {
  *     @type int $page_id The page.
@@ -215,6 +215,6 @@ function mlsimport_mcp_page_blocks( array $input ) {
 		'url'      => (string) get_permalink( $page->ID ),
 		'edit_url' => $edit_url,
 		'blocks'   => $blocks,
-		'note'     => empty( $blocks ) ? __( 'This page has no plugin block yet; add-page-blocks adds one.', 'mlsimport' ) : __( 'Change a block with update-page-block (its position, the options and/or the styles), remove one with remove-page-block.', 'mlsimport' ),
+		'note'     => empty( $blocks ) ? __( 'This page has no plugin block yet; design-change (action add-page-blocks) adds one.', 'mlsimport' ) : __( 'Change a block with design-change (action update-page-block) (its position, the options and/or the styles), remove one with standalone-delete (action remove-page-block).', 'mlsimport' ),
 	);
 }

@@ -63,7 +63,7 @@ if ('yes' !== $is_mls_connected) {
 // Report SaaS account status: empty token = not connected, otherwise connected.
 // The not-connected box names the server's reason (no subscription vs wrong
 // password) — see includes/mlsimport-account-status.php.
-if (trim(string: $token) === '') {
+if (trim($token) === '') {
 	echo mlsimport_account_not_connected_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped by the builder.
 } else {
 	echo '<div class="mlsimport_warning mlsimport_validated">' . esc_html__('You are connected to your MlsImport account!', 'mlsimport') . '</div>';

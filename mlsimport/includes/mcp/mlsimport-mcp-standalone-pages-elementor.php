@@ -1,9 +1,9 @@
 <?php
 /**
- * AI tools (MCP), standalone mode only: the Elementor side of create-page.
+ * AI tools (MCP), standalone mode only: the Elementor side of design-change (action create-page).
  *
  * Turns the page blocks the AI sent (slug + options, the names of
- * list-page-blocks) into the Elementor document the editor saves: one
+ * design-read (action list-page-blocks)) into the Elementor document the editor saves: one
  * container holding one MLSImport widget per block. The widget settings
  * follow Elementor's own conventions, which differ from the block schema in
  * four places, all handled here and nowhere else:
@@ -160,7 +160,7 @@ function mlsimport_mcp_elementor_save( int $page_id, array $rows ) {
 /**
  * Is the page built with Elementor? Elementor must be active and the page's
  * document marked as built with it (the mark the Elementor editor sets on
- * its first save and create-page sets before saving).
+ * its first save and design-change (action create-page) sets before saving).
  *
  * @param int $page_id The page.
  * @return bool True when the page's blocks belong in its Elementor document.

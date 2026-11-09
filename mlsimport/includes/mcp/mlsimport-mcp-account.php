@@ -11,11 +11,11 @@
  * Tools never return the password or the SaaS token.
  *
  * Public interface:
- *   mlsimport_mcp_account_tools()   the tools of this file
+ *   mlsimport_mcp_account_actions()   the tools of this file
  *   mlsimport_mcp_account_is_working()        does the site have a working MLSImport Account
- *   mlsimport_mcp_account_connect( $input )   tool: account-connect
- *   mlsimport_mcp_account_status()            tool: account-status
- *   mlsimport_mcp_refresh_entitlements()      tool: refresh-entitlements
+ *   mlsimport_mcp_account_connect( $input )   tool: mls-change (action account-connect)
+ *   mlsimport_mcp_account_status()            tool: mls-read (action account-status)
+ *   mlsimport_mcp_refresh_entitlements()      tool: mls-change (action refresh-entitlements)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -33,7 +33,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_account_tools(): array {
+function mlsimport_mcp_account_actions(): array {
 	$text    = array( 'type' => 'string' );
 
 	return array(
@@ -47,7 +47,7 @@ function mlsimport_mcp_account_tools(): array {
 		),
 		'account-connect' => array(
 			'label'       => 'Connect the MLSImport account',
-			'description' => 'Connects the site to the mlsimport.com account with the username (or email) and password the client gives. Works when no account is saved yet, after account-disconnect, or to sign the saved account in again (for example with a corrected password). A different account than the saved one is refused; that change is made in wp-admin. The password is never returned.',
+			'description' => 'Connects the site to the mlsimport.com account with the username (or email) and password the client gives. Works when no account is saved yet, after mlsimport-delete (action account-disconnect), or to sign the saved account in again (for example with a corrected password). A different account than the saved one is refused; that change is made in wp-admin. The password is never returned.',
 			'input'       => array(
 				'username' => $text,
 				'password' => $text,
@@ -58,7 +58,7 @@ function mlsimport_mcp_account_tools(): array {
 		),
 		'account-disconnect' => array(
 			'label'       => 'Disconnect the MLSImport account',
-			'description' => 'Disconnects the site from its mlsimport.com account, as the Disconnect button does: the password and the session are forgotten, the username is kept, and the hourly sync stops until the account is signed in again with account-connect. Needs two calls: the first call changes nothing and returns what would happen and a confirmation_code; tell the client, and only after they confirm call again with that code.',
+			'description' => 'Disconnects the site from its mlsimport.com account, as the Disconnect button does: the password and the session are forgotten, the username is kept, and the hourly sync stops until the account is signed in again with mls-change (action account-connect). Needs two calls: the first call changes nothing and returns what would happen and a confirmation_code; tell the client, and only after they confirm call again with that code.',
 			'input'       => array(
 				'confirmation_code' => array(
 					'type'        => 'string',
@@ -106,10 +106,10 @@ function mlsimport_mcp_account_is_working(): bool {
 }
 
 /**
- * Tool account-connect: save the mlsimport.com login and connect the site.
+ * Tool mls-change (action account-connect): save the mlsimport.com login and connect the site.
  *
  * One rule: a saved login is only ever replaced by a login for the SAME
- * username (signing in again after account-disconnect, or with a corrected
+ * username (signing in again after mlsimport-delete (action account-disconnect), or with a corrected
  * password). A different account is refused: the login function saves the
  * new login before testing it, so a mistyped login for another account would
  * disconnect a working site and stop the hourly sync. Replacing the account
@@ -154,7 +154,7 @@ function mlsimport_mcp_account_connect( array $input ) {
 }
 
 /**
- * Tool account-disconnect: forget the account's password and session (two
+ * Tool mlsimport-delete (action account-disconnect): forget the account's password and session (two
  * calls).
  *
  * Step by step:
@@ -175,7 +175,7 @@ function mlsimport_mcp_account_disconnect( array $input ) {
 		$input,
 		sprintf(
 			/* translators: %s: the saved MLSImport.com username or email. */
-			__( 'The site is disconnected from the MLSImport account "%s": its password and session are forgotten and the hourly sync stops until the account is signed in again with account-connect. MLS connections, tasks and listings stay.', 'mlsimport' ),
+			__( 'The site is disconnected from the MLSImport account "%s": its password and session are forgotten and the hourly sync stops until the account is signed in again with mls-change (action account-connect). MLS connections, tasks and listings stay.', 'mlsimport' ),
 			$options['mlsimport_username']
 		)
 	);
@@ -193,7 +193,7 @@ function mlsimport_mcp_account_disconnect( array $input ) {
 }
 
 /**
- * Tool account-status: is the MLSImport Account connected, why not, and what
+ * Tool mls-read (action account-status): is the MLSImport Account connected, why not, and what
  * the plan allows.
  *
  * Reads only. The reason comes from mlsimport_account_status() and the plan's
@@ -223,7 +223,7 @@ function mlsimport_mcp_account_status(): array {
 }
 
 /**
- * Tool refresh-entitlements: re-read what the plan allows from mlsimport.com.
+ * Tool mls-change (action refresh-entitlements): re-read what the plan allows from mlsimport.com.
  *
  * Wraps mlsimport_refresh_entitlements(), the call the Connections screen
  * makes on every render. A failed or old-style answer changes nothing.
@@ -236,7 +236,7 @@ function mlsimport_mcp_refresh_entitlements() {
 	if ( ! mlsimport_mcp_account_is_working() ) {
 		return new WP_Error(
 			'mlsimport_account_not_connected',
-			__( 'No MLSImport account is connected. Connect one with account-connect first.', 'mlsimport' )
+			__( 'No MLSImport account is connected. Connect one with mls-change (action account-connect) first.', 'mlsimport' )
 		);
 	}
 

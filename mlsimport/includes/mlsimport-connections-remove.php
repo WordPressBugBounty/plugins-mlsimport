@@ -51,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *    tested status. With NO connection remaining the flat identity is cleared
  *    and the flag deleted — the install is unconfigured again.
  * 6. Priority drives the dedupe winner (#267/#282): removal is a removal seam,
- *    so every currently flagged duplicate group is re-decided — a hidden
+ *    so every currently flagged duplicate group is re-decided — a flagged
  *    duplicate whose winner belonged to the removed connection is promoted.
  *
  * @param int $mls_id The connection being removed.

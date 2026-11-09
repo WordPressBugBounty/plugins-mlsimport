@@ -8,24 +8,24 @@
  * second call, with that code and the same inputs, deletes.
  *
  * Each tool body is a thin wrapper around the function wp-admin already uses:
- *   - remove-mls-connection     -> mlsimport_connections_remove_execute()
+ *   - mlsimport-delete (action remove-mls-connection)     -> mlsimport_connections_remove_execute()
  *                                  (the Connections screen's Remove action).
- *   - clear-field-data          -> mlsimport_tools_clear_fields_data()
+ *   - mlsimport-delete (action clear-field-data)          -> mlsimport_tools_clear_fields_data()
  *                                  (the Tools tab's "Clear Field Data" button).
- *   - delete-task               -> wp_trash_post() (the task goes to the trash,
+ *   - mlsimport-delete (action delete-task)               -> wp_trash_post() (the task goes to the trash,
  *                                  as the Import Tasks list does it).
- *   - delete-properties-by-term -> mlsimport_tools_delete_properties_batch()
+ *   - mlsimport-delete (action delete-properties-by-term) -> mlsimport_tools_delete_properties_batch()
  *                                  (the Tools tab's "Delete Properties" tool,
  *                                  20 properties per batch).
  *
  * What is never deleted by a tool: the MLSImport Account and Connected AI Apps.
  *
  * Public interface:
- *   mlsimport_mcp_destructive_tools()                   the tools of this file
- *   mlsimport_mcp_remove_mls_connection( $input )       tool: remove-mls-connection
- *   mlsimport_mcp_clear_field_data( $input )            tool: clear-field-data
- *   mlsimport_mcp_delete_task( $input )                 tool: delete-task
- *   mlsimport_mcp_delete_properties_by_term( $input )   tool: delete-properties-by-term
+ *   mlsimport_mcp_destructive_actions()                   the tools of this file
+ *   mlsimport_mcp_remove_mls_connection( $input )       tool: mlsimport-delete (action remove-mls-connection)
+ *   mlsimport_mcp_clear_field_data( $input )            tool: mlsimport-delete (action clear-field-data)
+ *   mlsimport_mcp_delete_task( $input )                 tool: mlsimport-delete (action delete-task)
+ *   mlsimport_mcp_delete_properties_by_term( $input )   tool: mlsimport-delete (action delete-properties-by-term)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -44,7 +44,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_destructive_tools(): array {
+function mlsimport_mcp_destructive_actions(): array {
 	$two_calls = ' Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.';
 	$code      = array(
 		'type'        => 'string',
@@ -52,7 +52,7 @@ function mlsimport_mcp_destructive_tools(): array {
 	);
 	$mls_id    = array(
 		'type'        => 'integer',
-		'description' => 'The MLS id of one of the site\'s MLS Connections, from list-mls-connections.',
+		'description' => 'The MLS id of one of the site\'s MLS Connections, from mls-read (action list-mls-connections).',
 	);
 	$tool      = static function ( string $label, string $description, array $input, array $required, string $callback ) use ( $two_calls, $code ): array {
 		return array(
@@ -76,18 +76,18 @@ function mlsimport_mcp_destructive_tools(): array {
 		),
 		'clear-field-data'          => $tool(
 			'Clear the field data of an MLS connection',
-			'Deletes the saved field mapping of one MLS Connection, so it starts again from the theme defaults the next time its fields are gathered (gather-metadata). Labels and choices made for that MLS are lost. Listings are not touched.',
+			'Deletes the saved field mapping of one MLS Connection, so it starts again from the theme defaults the next time its fields are gathered (mls-change (action gather-metadata)). Labels and choices made for that MLS are lost. Listings are not touched.',
 			array( 'mls_id' => $mls_id ),
 			array( 'mls_id' ),
 			'mlsimport_mcp_clear_field_data'
 		),
 		'delete-task'               => $tool(
 			'Delete an import task',
-			'Moves one import task to the trash (update-task with a status restores it). With permanently true the task is deleted for good instead. The listings it imported stay on the site, but they are no longer updated by that task.',
+			'Moves one import task to the trash (import-change (action update-task) with a status restores it). With permanently true the task is deleted for good instead. The listings it imported stay on the site, but they are no longer updated by that task.',
 			array(
 				'task_id'     => array(
 					'type'        => 'integer',
-					'description' => 'The import task id, from list-tasks.',
+					'description' => 'The import task id, from import-read (action list-tasks).',
 				),
 				'permanently' => array(
 					'type'        => 'boolean',
@@ -99,16 +99,16 @@ function mlsimport_mcp_destructive_tools(): array {
 		),
 		'delete-properties-by-term' => $tool(
 			'Delete properties by category',
-			'Permanently deletes the imported properties that have one of the chosen terms of a taxonomy (for example every property in the city Miami). Taxonomy and term slugs come from list-delete-terms. A large delete answers with "remaining" and a new confirmation_code: call again with it until "done" is true.',
+			'Permanently deletes the imported properties that have one of the chosen terms of a taxonomy (for example every property in the city Miami). Taxonomy and term slugs come from settings-read (action list-delete-terms). A large delete answers with "remaining" and a new confirmation_code: call again with it until "done" is true.',
 			array(
 				'taxonomy' => array(
 					'type'        => 'string',
-					'description' => 'Taxonomy slug from list-delete-terms.',
+					'description' => 'Taxonomy slug from settings-read (action list-delete-terms).',
 				),
 				'terms'    => array(
 					'type'        => 'array',
 					'items'       => array( 'type' => 'string' ),
-					'description' => 'Term slugs from list-delete-terms.',
+					'description' => 'Term slugs from settings-read (action list-delete-terms).',
 				),
 			),
 			array( 'taxonomy', 'terms' ),
@@ -118,7 +118,7 @@ function mlsimport_mcp_destructive_tools(): array {
 }
 
 /**
- * Tool remove-mls-connection: remove one MLS Connection (two calls).
+ * Tool mlsimport-delete (action remove-mls-connection): remove one MLS Connection (two calls).
  *
  * @param array $input mls_id, confirmation_code.
  * @return array|WP_Error The preview, "removed", or the refusal.
@@ -162,7 +162,7 @@ function mlsimport_mcp_remove_mls_connection( array $input ) {
 }
 
 /**
- * Tool clear-field-data: forget one MLS Connection's field mapping (two calls).
+ * Tool mlsimport-delete (action clear-field-data): forget one MLS Connection's field mapping (two calls).
  *
  * @param array $input mls_id, confirmation_code.
  * @return array|WP_Error The preview, "cleared", or the refusal.
@@ -196,12 +196,12 @@ function mlsimport_mcp_clear_field_data( array $input ) {
 	return array(
 		'deleted' => true,
 		'mls_id'  => $mls_id,
-		'note'    => __( 'The field mapping is cleared. Build it again from the theme defaults with gather-metadata.', 'mlsimport' ),
+		'note'    => __( 'The field mapping is cleared. Build it again from the theme defaults with mls-change (action gather-metadata).', 'mlsimport' ),
 	);
 }
 
 /**
- * Tool delete-task: move one Import Task to the trash, or delete it for
+ * Tool mlsimport-delete (action delete-task): move one Import Task to the trash, or delete it for
  * good (two calls).
  *
  * @param array $input task_id, permanently, confirmation_code.
@@ -247,7 +247,7 @@ function mlsimport_mcp_delete_task( array $input ) {
 }
 
 /**
- * Tool delete-properties-by-term: delete the properties of chosen terms (two calls).
+ * Tool mlsimport-delete (action delete-properties-by-term): delete the properties of chosen terms (two calls).
  *
  * Step by step:
  * 1. The taxonomy must be one of the properties' taxonomies and every term
@@ -279,7 +279,7 @@ function mlsimport_mcp_delete_properties_by_term( array $input ) {
 		$names[] = $term->name;
 	}
 	if ( empty( $names ) ) {
-		return new WP_Error( 'mlsimport_terms_unknown', __( 'Name a taxonomy of the properties and at least one of its terms, by slug. See them with list-delete-terms.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_terms_unknown', __( 'Name a taxonomy of the properties and at least one of its terms, by slug. See them with settings-read (action list-delete-terms).', 'mlsimport' ) );
 	}
 
 	// Step 2: the preview, with the real count.

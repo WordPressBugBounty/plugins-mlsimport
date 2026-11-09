@@ -1707,6 +1707,47 @@ input[type=text].mlsimport-notify__emails {
 	box-sizing: border-box;
 }
 
+/* AI Assistant page. The on/off button keeps its content width. The tabs are the
+   main settings page's tabs at a smaller size for a narrow card, joined to a white
+   panel the same way. AI Activity gets room as its own section below the panel. */
+#mlsimport-ai-access .button.mlsimport_button{
+	display: inline-flex;
+}
+.mlsimport_tool_block > .nav-tab-wrapper.mlsimport-tab-wrapper{
+	margin-top: 28px;
+	padding: 0;
+}
+#mlsimport-ai-access .nav-tab-wrapper.mlsimport-tab-wrapper .nav-tab:first-child{
+	margin-left: 0;
+}
+#mlsimport-ai-access .nav-tab-wrapper.mlsimport-tab-wrapper .nav-tab{
+	padding: 10px 18px;
+	font-size: 12px;
+}
+.mlsimport_tool_block > .mlsimport-ai-tab{
+	margin-top: 0;
+	padding: 20px;
+	background: var(--background-white);
+	border: 1px solid var(--border-color);
+	border-radius: 0 var(--border-radius) var(--border-radius) var(--border-radius);
+}
+.mlsimport_tool_block > .mlsimport-ai-tab + h4{
+	margin-top: 28px;
+}
+.mlsimport-ai-tab > p{
+	margin: 0;
+}
+.mlsimport-ai-connect-steps{
+	padding-left: 20px;
+	margin: 0;
+}
+.mlsimport-ai-connect-steps li{
+	margin-bottom: 10px;
+}
+.mlsimport-ai-connect-steps li:last-child{
+	margin-bottom: 0;
+}
+
 /* Reset every child, then space them with one top margin, so a single rule owns
    the rhythm and no child can drift on its own. */
 .mlsimport_tool_block > *{
@@ -1938,4 +1979,41 @@ body.wp-admin[class*="_page_mlsimport"] #wpbody-content .button.error_action:foc
 body.wp-admin.post-type-mlsimport_item #wpbody-content .button.error_action:focus{
 	border-color: var(--error-color);
 	box-shadow: 0 0 0 2px rgba(192, 38, 23, 0.30);
+}
+
+/* ==Saved Search editor (MLS Import -> Add Saved Search)
+   Every control of the form is one size: 40px tall (the multi-select's own
+   height) and 25em wide, so text, number, date and list filters line up. A pair
+   (Min/Max, Beds/Baths) splits that width in two. The list filters' dropdown and
+   the 2025 inputs keep their own borders; only size and spacing are set here. */
+#mlsimport-saved-search-editor .mlsimport-2025-input,
+#mlsimport-saved-search-editor .mlsimport-ms {
+	width: 25em;
+	max-width: 100%;
+	height: 40px;
+}
+#mlsimport-saved-search-editor .mlsimport-2025-input.ss-half {
+	width: calc(12.5em - 4px);
+	margin-right: 4px;
+}
+#mlsimport-saved-search-editor h2 {
+	margin-top: 28px;
+	padding-bottom: 6px;
+	border-bottom: 1px solid rgba(28, 25, 23, 0.12);
+}
+
+/* Custom parameters: column headers once, then one compact row per parameter. */
+#mlsimport-saved-search-editor .ss-custom-table {
+	border-collapse: separate;
+	border-spacing: 8px 6px;
+	margin-left: -8px;
+}
+#mlsimport-saved-search-editor .ss-custom-table th {
+	text-align: left;
+	font-weight: 500;
+}
+#mlsimport-saved-search-editor .ss-custom-table .mlsimport-2025-input,
+#mlsimport-saved-search-editor .ss-custom-table select.mlsimport-2025-select {
+	width: 14em;
+	height: 40px;
 }

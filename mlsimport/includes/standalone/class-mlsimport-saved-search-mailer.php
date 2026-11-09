@@ -134,6 +134,8 @@ class Mlsimport_Saved_Search_Mailer {
 	/**
 	 * The criteria as readable "Label: value" lines, for the mail and wp-admin.
 	 * A param the visitor-facing catalog has no label for falls back to its key.
+	 * Prices print as "$300,000"; each custom parameter row prints as its own
+	 * "Field: value" line, the comparison in words ("GarageSpaces: more than 2").
 	 *
 	 * @param array $params Stored search params.
 	 * @return string[]
@@ -159,6 +161,25 @@ class Mlsimport_Saved_Search_Mailer {
 				$lines[] = $label;
 				continue;
 			}
+			// Custom parameters are stored as rows (array or JSON); one "Field: value"
+			// line each, the comparison in words ("equals" needs none).
+			if ( 'custom_parameters' === $key ) {
+				$compares = array(
+					'not_equals'   => __( 'not', 'mlsimport' ) . ' ',
+					'greater_than' => __( 'more than', 'mlsimport' ) . ' ',
+					'less_than'    => __( 'less than', 'mlsimport' ) . ' ',
+					'contains'     => __( 'contains', 'mlsimport' ) . ' ',
+				);
+				foreach ( Mlsimport_Custom_Parameters::rows( $value ) as $row ) {
+					$lines[] = $row['field'] . ': ' . ( $compares[ $row['compare'] ] ?? '' ) . $row['value'];
+				}
+				continue;
+			}
+			// Prices read the way US realtors write them: "$300,000", no space after "$".
+			if ( ( 'price_min' === $key || 'price_max' === $key ) && is_numeric( $value ) ) {
+				$lines[] = $label . ': $' . number_format( (float) $value );
+				continue;
+			}
 			// beds=0 is the search form's Studio tile (exactly 0 bedrooms), not "min 0".
 			if ( 'beds' === $key && 0 === (int) $value ) {
 				$lines[] = __( 'Beds', 'mlsimport' ) . ': ' . __( 'Studio', 'mlsimport' );
@@ -180,14 +201,21 @@ class Mlsimport_Saved_Search_Mailer {
 			'Content-Type: text/html; charset=UTF-8',
 			'List-Unsubscribe: <' . self::link( 'unsubscribe', $search['token'] ) . '>',
 		);
-		// A reply reaches the company (Social & Contact → Email), not the WordPress
-		// default mailbox. The From address itself stays the site's own: a foreign
-		// domain there fails SPF/DMARC and lands the alert in spam.
+		return array_merge( $headers, self::reply_to() );
+	}
+
+	/**
+	 * The company Reply-To header, when Social & Contact → Email is set.
+	 *
+	 * A reply reaches the company, not the WordPress default mailbox. The From
+	 * address itself stays the site's own: a foreign domain there fails SPF/DMARC
+	 * and lands the mail in spam. Shared with the Home Comparison report email.
+	 *
+	 * @return string[] One "Reply-To: Name <email>" header, or none.
+	 */
+	public static function reply_to(): array {
 		$company_email = (string) mlsimport_standalone_option( 'lead_recipient', '' );
-		if ( is_email( $company_email ) ) {
-			$headers[] = 'Reply-To: ' . self::sender_name() . ' <' . $company_email . '>';
-		}
-		return $headers;
+		return is_email( $company_email ) ? array( 'Reply-To: ' . self::sender_name() . ' <' . $company_email . '>' ) : array();
 	}
 
 	/**
@@ -203,7 +231,7 @@ class Mlsimport_Saved_Search_Mailer {
 
 	/**
 	 * wp_mail() with our From name, scoped to this one send so no other plugin's
-	 * mail is renamed.
+	 * mail is renamed. Public so the Home Comparison report sends the same way.
 	 *
 	 * @param string   $to      Recipient.
 	 * @param string   $subject Subject.
@@ -211,7 +239,7 @@ class Mlsimport_Saved_Search_Mailer {
 	 * @param string[] $headers Headers.
 	 * @return bool
 	 */
-	private static function send( string $to, string $subject, string $body, array $headers ): bool {
+	public static function send( string $to, string $subject, string $body, array $headers ): bool {
 		$name = static function () {
 			return self::sender_name();
 		};
@@ -223,13 +251,14 @@ class Mlsimport_Saved_Search_Mailer {
 
 	/**
 	 * Render one email template to a string. $vars become local variables of the
-	 * template (a fixed, plugin-built array — never request input).
+	 * template (a fixed, plugin-built array — never request input). Public so the
+	 * Market Report's confirm mail renders the same way.
 	 *
 	 * @param string $template Template name under templates/.
 	 * @param array  $vars     Variables the template reads.
 	 * @return string
 	 */
-	private static function render( string $template, array $vars ): string {
+	public static function render( string $template, array $vars ): string {
 		// phpcs:ignore WordPress.PHP.DontExtract.extract_extract -- keys are fixed by the callers above.
 		extract( $vars, EXTR_SKIP );
 		ob_start();

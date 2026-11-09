@@ -2,7 +2,7 @@
 /**
  * AI tools (MCP), Elementor sites: add an element to a page's Elementor document.
  *
- * One tool, add-elementor-element, adds a container, a section (with its
+ * One action, elementor-change (action add), adds a container, a section (with its
  * first column), a column, an Elementor widget (heading, text-editor,
  * image, button, spacer ...) or one of the plugin's widgets anywhere in the
  * document: at the start or end of the page, inside a given element, or
@@ -10,7 +10,7 @@
  * container with a background, a heading inside it and the search form
  * after the heading.
  *
- * The rules of this file, shared with move-elementor-element:
+ * The rules of this file, shared with elementor-change (action move):
  *   - where an element may go (mlsimport_mcp_elementor_fits()): a container
  *     at the top level or in a container; a section at the top level or,
  *     as an inner section, in a column; a column in a section; a widget in
@@ -19,15 +19,15 @@
  *     wins over parent and position, and the ids must exist on the page;
  *   - settings are checked against the element type's controls
  *     (mlsimport_mcp_elementor_settings_check()); a plugin widget may be
- *     given its page-block options instead, translated as create-page does.
+ *     given its page-block options instead, translated as design-change (action create-page) does.
  *
  * Public interface:
- *   mlsimport_mcp_elementor_add_tools()                      the tools of this file
+ *   mlsimport_mcp_elementor_add_actions()                      the actions of this file
  *   mlsimport_mcp_elementor_placement( $elements, $input )   where the AI asked for
  *   mlsimport_mcp_elementor_fits( $type, $parent )           may this type go there?
  *   mlsimport_mcp_elementor_new_element( $stack, $settings ) a fresh element
  *   mlsimport_mcp_elementor_widget_settings( $stack, $input ) the settings to store
- *   mlsimport_mcp_add_elementor_element( $input )            tool: add-elementor-element
+ *   mlsimport_mcp_add_elementor_element( $input )            tool: elementor-change (action add)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -38,7 +38,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The placement inputs, shared by add-elementor-element and move-elementor-element.
+ * The placement inputs, shared by elementor-change (action add) and elementor-change (action move).
  *
  * @return array<string, array<string, mixed>> JSON-schema properties.
  */
@@ -61,15 +61,15 @@ function mlsimport_mcp_elementor_placement_input(): array {
 }
 
 /**
- * The AI tools of this file, as the tool list expects them.
+ * The actions of this file, as mlsimport_mcp_elementor_actions() expects them.
  *
- * @return array<string, array<string, mixed>> Tools keyed by tool name.
+ * @return array<string, array<string, mixed>> Actions keyed by action name.
  */
-function mlsimport_mcp_elementor_add_tools(): array {
+function mlsimport_mcp_elementor_add_actions(): array {
 	return array(
-		'add-elementor-element' => array(
+		'add' => array(
 			'label'       => 'Add an element to an Elementor page',
-			'description' => 'Adds one element to a page built with Elementor: a container (flexbox), a section (comes with its first column), a column, an Elementor widget (heading, text-editor, image, button, spacer ...) or a plugin widget (mlsimport-search-form, mlsimport-item-list ...). Place it with parent, after or position; a widget needs a parent container or column. settings are the names from list-elementor-controls (a responsive one takes _tablet / _mobile variants); a plugin widget may take its page-block options instead (names from list-page-blocks). Get the ids with get-elementor-page.',
+			'description' => 'Adds one element to a page built with Elementor: a container (flexbox), a section (comes with its first column), a column, an Elementor widget (heading, text-editor, image, button, spacer ...) or a plugin widget (mlsimport-search-form, mlsimport-item-list ...). Place it with parent, after or position; a widget needs a parent container or column. settings are the names from elementor-read (action controls) (a responsive one takes _tablet / _mobile variants); a plugin widget may take its page-block options instead (names from design-read (action list-page-blocks)). Get the ids with elementor-read (action page).',
 			'input'       => array_merge(
 				array(
 					'page_id'  => array(
@@ -82,12 +82,12 @@ function mlsimport_mcp_elementor_add_tools(): array {
 					),
 					'settings' => array(
 						'type'                 => 'object',
-						'description'          => 'Setting name => value, names from list-elementor-controls.',
+						'description'          => 'Setting name => value, names from elementor-read (action controls).',
 						'additionalProperties' => true,
 					),
 					'options'  => array(
 						'type'                 => 'object',
-						'description'          => 'For a plugin widget: page-block option => value, names from list-page-blocks.',
+						'description'          => 'For a plugin widget: page-block option => value, names from design-read (action list-page-blocks).',
 						'additionalProperties' => true,
 					),
 				),
@@ -121,7 +121,7 @@ function mlsimport_mcp_elementor_placement( array $elements, array $input ) {
 		return new WP_Error(
 			'mlsimport_elementor_element_unknown_id',
 			/* translators: %s: the element id sent. */
-			sprintf( __( 'There is no element with the id %s on this page. get-elementor-page lists them.', 'mlsimport' ), $id )
+			sprintf( __( 'There is no element with the id %s on this page. elementor-read (action page) lists them.', 'mlsimport' ), $id )
 		);
 	};
 
@@ -244,7 +244,7 @@ function mlsimport_mcp_elementor_widget_settings( $stack, array $input ) {
 }
 
 /**
- * Tool add-elementor-element: add one element to a page's Elementor document.
+ * Tool elementor-change (action add): add one element to a page's Elementor document.
  *
  * Step by step:
  * 1. The page must be built with Elementor; the element type must exist.

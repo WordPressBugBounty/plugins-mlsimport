@@ -2,7 +2,7 @@
 /**
  * AI tools (MCP), standalone mode only: add page blocks to an existing page.
  *
- * The tool add-page-blocks (defined in mlsimport-mcp-standalone-pages.php)
+ * The tool design-change (action add-page-blocks) (defined in mlsimport-mcp-standalone-pages.php)
  * appends the plugin's page blocks to the end of a page that already exists.
  * The AI does not say which builder the page uses; the page says it:
  *   - a page built with Elementor (its document is marked as such) gets a new
@@ -11,10 +11,10 @@
  *   - any other page gets one block comment per page block after its content,
  *     the markup the block editor saves itself.
  * The checks (page exists, block exists, option exists) and the value rules
- * are those of create-page, so the two tools never disagree.
+ * are those of design-change (action create-page), so the two tools never disagree.
  *
  * Public interface:
- *   mlsimport_mcp_add_page_blocks( $input )    tool: add-page-blocks
+ *   mlsimport_mcp_add_page_blocks( $input )    tool: design-change (action add-page-blocks)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Tool add-page-blocks: append page blocks to the end of an existing page.
+ * Tool design-change (action add-page-blocks): append page blocks to the end of an existing page.
  *
  * Step by step:
  * 1. Refuse an unknown page, block or option before anything is written.

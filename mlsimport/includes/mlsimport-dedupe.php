@@ -7,7 +7,7 @@
  * With multiple MLS connections (spec #273) two feeds can carry the SAME
  * physical property under different ListingKeys (Miami AOR + BeachesMLS).
  * Both copies import and update normally under their own (mls_id, listing_key)
- * identity (#278); this module makes the site SHOW exactly one of them:
+ * identity (#278); this module marks which copy is the primary one:
  *
  *   - Same property = same normalized physical address — built by
  *     mlsimport_dedupe_address_key() (mlsimport-dedupe-address.php) and
@@ -15,13 +15,13 @@
  *   - Winner = the copy from the highest-priority connection (priority 1
  *     first, the user-set drag order on the Connections screen).
  *   - Every losing copy gets the 'mlsimport_duplicate_of' meta pointing at
- *     the winning post and is excluded from all front-end queries (search,
- *     sliders, maps, feeds) — both the WP_Query surfaces (pre_get_posts)
- *     and the standalone flat-table reads (its shared FROM clause).
- *   - Hiding is NEVER deleting: when the winner is deleted or stops being
+ *     the winning post. The flag is bookkeeping only (admin / AI duplicate
+ *     list): front-end queries no longer filter on it. Issue #409: the
+ *     NOT EXISTS meta join made every listing query ~23x slower on a live
+ *     site while hiding nothing, so the front-end exclusion was removed.
+ *   - Flagging is NEVER deleting: when the winner is deleted or stops being
  *     published (trash, draft, an excluded status leaving the market), its
- *     group is re-evaluated and the loser is promoted (flag cleared) so the
- *     property never vanishes while still listed.
+ *     group is re-evaluated and the loser is promoted (flag cleared).
  *
  * The whole mechanic is ONE evaluator, mlsimport_dedupe_evaluate(), run from
  * every seam that can change a group: an import write, a post removal (WP
@@ -93,10 +93,8 @@ function mlsimport_dedupe_evaluate( string $address_key, string $post_type, int 
 	}
 
 	// Step 1: the group's published copies and their owning connections.
-	// Deliberately direct SQL, not WP_Query: this module's own front-end
-	// exclusion (pre_get_posts below) hides flagged losers from property
-	// queries, and the evaluator MUST see them — otherwise a hidden loser
-	// could never be promoted when its winner disappears.
+	// Direct SQL: one indexed read of the group, with each copy's connection,
+	// unaffected by any theme pre_get_posts filter.
 	global $wpdb;
 	$sql = $wpdb->prepare(
 		"SELECT P.ID, MLS.meta_value AS mls_id
@@ -121,7 +119,7 @@ function mlsimport_dedupe_evaluate( string $address_key, string $post_type, int 
 		return;
 	}
 
-	// Step 2: one connection (or none) => no duplicate => everyone visible.
+	// Step 2: one connection (or none) => no duplicate => nobody flagged.
 	if ( count( array_unique( $candidates ) ) < 2 ) {
 		foreach ( array_keys( $candidates ) as $post_id ) {
 			delete_post_meta( $post_id, 'mlsimport_duplicate_of' );
@@ -239,7 +237,7 @@ function mlsimport_dedupe_on_status_change( $new_status, $old_status, $post ): v
 }
 
 /**
- * The posts currently hidden as a duplicate (they carry mlsimport_duplicate_of).
+ * The posts currently flagged as a duplicate (they carry mlsimport_duplicate_of).
  *
  * Shared by the re-evaluation below and the list-duplicates AI tool
  * (includes/mcp/mlsimport-mcp-duplicates.php).
@@ -255,9 +253,6 @@ function mlsimport_dedupe_flagged_ids(): array {
 			'fields'         => 'ids',
 			'no_found_rows'  => true,
 			'meta_key'       => 'mlsimport_duplicate_of', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-			// This read enumerates hidden posts by definition — it must never
-			// be filtered by the front-end exclusion below.
-			'mlsimport_include_hidden' => true,
 		)
 	);
 }
@@ -287,78 +282,9 @@ function mlsimport_dedupe_reevaluate_flagged(): void {
 	}
 }
 
-/**
- * Hide flagged duplicates from every front-end WP_Query surface.
- *
- * Applies to any query targeting a property post type EXCEPT:
- *   - queries that opt out with 'mlsimport_include_hidden' — the plugin's
- *     internal reads that MUST see hidden copies (the import identity
- *     lookup, telemetry sampling, the standalone reindex);
- *   - wp-admin SCREEN queries (is_admin without AJAX) — the admin listings
- *     table deliberately shows hidden duplicates (#267; badge deferred).
- *     AJAX queries stay covered because theme search/slider/map surfaces
- *     commonly fetch through admin-ajax;
- *   - singular queries — hiding is about result LISTS, a direct permalink
- *     still resolves.
- *
- * "Targeting a property post type" means an explicit post_type match, or a
- * taxonomy archive whose queried taxonomy is registered to a property post
- * type (those main queries carry an empty post_type). Registered at a LATE
- * priority so themes that inject their post type from their own
- * pre_get_posts callbacks are still seen. The clause is a NOT EXISTS meta
- * condition AND-combined with whatever meta_query the surface already set.
- *
- * @param WP_Query $query The query being prepared.
- * @return void
- */
-function mlsimport_dedupe_exclude_hidden( $query ): void {
-	if (
-		$query->get( 'mlsimport_include_hidden' )
-		|| ( is_admin() && ! wp_doing_ajax() )
-		|| $query->is_singular()
-	) {
-		return;
-	}
-	$property = array( 'estate_property', 'property', 'mlsimport_property' );
-	$queried  = array_filter( (array) ( $query->get( 'post_type' ) ?: array() ) );
-	$targets  = ! empty( array_intersect( $queried, $property ) );
-	if ( ! $targets && empty( $queried ) && $query->is_tax() && isset( $query->tax_query->queries ) ) {
-		// Property-taxonomy archives (city, category, ...) query with an
-		// empty post_type; resolve the taxonomy's owning post types instead.
-		foreach ( (array) $query->tax_query->queries as $clause ) {
-			$taxonomy = get_taxonomy( (string) ( $clause['taxonomy'] ?? '' ) );
-			if ( $taxonomy && ! empty( array_intersect( (array) $taxonomy->object_type, $property ) ) ) {
-				$targets = true;
-				break;
-			}
-		}
-	}
-	if ( ! $targets ) {
-		return;
-	}
-
-	$not_flagged = array(
-		'key'     => 'mlsimport_duplicate_of',
-		'compare' => 'NOT EXISTS',
-	);
-	$existing    = $query->get( 'meta_query' );
-	$query->set(
-		'meta_query',
-		empty( $existing )
-			? array( $not_flagged )
-			: array(
-				'relation' => 'AND',
-				$existing,
-				$not_flagged,
-			)
-	);
-}
-
 // Import writes re-settle their group; WP-level removals and publish-boundary
-// status changes promote survivors; late priority lets theme pre_get_posts
-// callbacks set their post type before the exclusion looks at it.
+// status changes promote survivors.
 add_action( 'mlsimport_stored_listing_write_success', 'mlsimport_dedupe_after_write', 10, 2 );
 add_action( 'mlsimport_stored_listing_write_warning', 'mlsimport_dedupe_after_write', 10, 2 );
 add_action( 'before_delete_post', 'mlsimport_dedupe_on_delete' );
 add_action( 'transition_post_status', 'mlsimport_dedupe_on_status_change', 10, 3 );
-add_action( 'pre_get_posts', 'mlsimport_dedupe_exclude_hidden', 999 );

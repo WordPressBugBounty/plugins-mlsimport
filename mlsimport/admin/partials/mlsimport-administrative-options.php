@@ -191,12 +191,6 @@ $cron_log_size = is_readable( $cron_log_path ) ? (int) filesize( $cron_log_path 
 	<?php endif; ?>
 </div>
 
-<?php
-// AI assistant access (MCP): switch, address, Connected AI apps, AI Activity.
-// The card lives in includes/mcp/mlsimport-mcp-admin.php.
-mlsimport_mcp_render_tools_card();
-?>
-
 <div id="mlsimport-settings-transfer" class="mlsimport_tool_block mlsimport_tool_card">
 	<h3><?php esc_html_e( 'Export or import settings', 'mlsimport' ); ?></h3>
 	<p><?php esc_html_e( 'Copy the export JSON for a backup, or paste an MLSImport export below to restore its settings.', 'mlsimport' ); ?></p>

@@ -185,6 +185,12 @@ class Mlsimport_Page_Block_Blocks {
 				'default' => isset( $schema['default'] ) ? $schema['default'] : '',
 				'options' => isset( $schema['options'] ) ? $schema['options'] : null,
 			);
+			// Report area choices depend on the selected MLS's existing metadata.
+			if ( isset( $schema['options_by'], $schema['options_key'] ) ) {
+				$control['options_by'] = $schema['options_by'];
+				$control['options_key'] = $schema['options_key'];
+				$control['hide_empty'] = ! empty( $schema['hide_empty'] );
+			}
 			// A repeater carries its row sub-field schema so the editor can build a
 			// control per column.
 			if ( isset( $schema['fields'] ) ) {

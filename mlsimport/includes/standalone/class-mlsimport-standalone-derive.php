@@ -19,7 +19,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Mlsimport_Standalone_Derive {
 
 	/**
-	 * Bathrooms as a decimal, preferring the RESO BathroomsTotalDecimal field.
+	 * Bathrooms as a decimal, from the most precise field the feed sends.
+	 *
+	 * Step by step:
+	 *   1. BathroomsTotalDecimal, the only field that states a half bath directly.
+	 *   2. BathroomsFull + half of BathroomsHalf, which keeps the half bath too.
+	 *   3. BathroomsTotalInteger, for feeds that send nothing else (REALTOR.ca
+	 *      sends only this and BathroomsPartial, issue #393).
+	 *   4. None of them -> null, so the listing stays out of bathroom searches.
 	 *
 	 * @param array $property Raw RESO property (PascalCase keys).
 	 * @return float|null Decimal bathroom count, or null when unknown.
@@ -37,7 +44,7 @@ class Mlsimport_Standalone_Derive {
 			return (float) $full + ( (float) $half * 0.5 );
 		}
 
-		return null;
+		return self::numeric( $property, 'BathroomsTotalInteger' );
 	}
 
 	/**
@@ -55,6 +62,42 @@ class Mlsimport_Standalone_Derive {
 		$acres = self::numeric( $property, 'LotSizeAcres' );
 		if ( null !== $acres ) {
 			return $acres * 43560;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Living area (floor size), from the first floor-area field that carries a number.
+	 *
+	 * Most feeds send the size in LivingArea, but some leave it empty and send it
+	 * under another RESO name: Toronto (PropTx) publishes no LivingArea at all, only
+	 * AboveGradeFinishedArea and BuildingAreaTotal (issue #236). Reading LivingArea
+	 * alone left those listings with no size, so no $/sqft and no size search.
+	 *
+	 * Step by step:
+	 *   1. Start from the ordered source list; an add-on can reorder or extend it.
+	 *   2. Return the first field whose value is numeric.
+	 *   3. None numeric -> null, so every size-dependent surface stays hidden.
+	 *
+	 * @param array $property Raw RESO property (PascalCase keys).
+	 * @return float|null Living area, or null when no source carries one.
+	 */
+	public static function derive_living_area( array $property ): ?float {
+		$sources = array( 'LivingArea', 'AboveGradeFinishedArea', 'BuildingAreaTotal' );
+
+		// Isolated callers (unit tests) run without WordPress, so the filter is optional.
+		if ( function_exists( 'apply_filters' ) ) {
+			/** Filter the ordered floor-area fields living_area is read from. @since 6.3 */
+			$sources = (array) apply_filters( 'mlsimport_living_area_sources', $sources );
+		}
+
+		// First field with a number wins; empty or text values are skipped.
+		foreach ( $sources as $field ) {
+			$area = self::numeric( $property, (string) $field );
+			if ( null !== $area ) {
+				return $area;
+			}
 		}
 
 		return null;

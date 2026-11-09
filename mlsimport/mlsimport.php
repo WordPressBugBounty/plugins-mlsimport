@@ -3,9 +3,9 @@
  * Plugin Name:       MlsImport
  * Plugin URI:        https://mlsimport.com/
  * Description:       MLS Import - The MLSImport plugin facilitates the connection to your real estate MLS database, allowing you to download and synchronize real estate property data from the MLS.
- * Version:           7.2.6
+ * Version:           7.2.7
  * Requires at least: 5.2
- * Requires PHP:      7.4
+ * Requires PHP:      8.0
  * License: GPLv3
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  * Author:            MlsImport
@@ -40,7 +40,9 @@ if ( ! defined( 'WPINC' ) ) {
 
 
 // Current plugin version (kept in sync with the header above and the readme).
-define( 'MLSIMPORT_VERSION', '7.2.6');
+define( 'MLSIMPORT_VERSION', '7.2.7');
+// Lowest supported PHP version (kept in sync with "Requires PHP" in the header above and the readme).
+define( 'MLSIMPORT_REQUIRED_PHP', '8.0' );
 // Marketing/portal host used to build sign-up and affiliate links.
 define( 'MLSIMPORT_CLUBLINK', 'mlsimport.com' );
 // Scheme for the portal host links.
@@ -346,6 +348,8 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-listing-not
 // #208: internal incident alerts (dedup + resolve) and import/connection health watch.
 require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-alerts.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-import-health.php';
+// #395: tells administrators on an unsupported PHP version to update it.
+require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-php-requirement.php';
 // A page's own CSS (post meta), printed in that page's head; written by the AI tools.
 require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-custom-css.php';
 
@@ -381,10 +385,12 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-favorites.php';
 // Saved Search + daily email alerts (Standalone mode only, ADR-0018).
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-management.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-mailer.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-alerts.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-front.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-admin.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-editor.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/page-block-registry.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/page-block-styles.php'; // Per-block look of the listing-card blocks (block editor `styles` attribute + scoped CSS).
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-page-block-shortcodes.php';
@@ -408,6 +414,7 @@ add_action( 'init', array( 'Mlsimport_Saved_Search', 'register' ) );
 add_action( 'init', array( 'Mlsimport_Saved_Search_Alerts', 'register' ) );
 add_action( 'init', array( 'Mlsimport_Saved_Search_Front', 'register' ) );
 add_action( 'init', array( 'Mlsimport_Saved_Search_Admin', 'register' ) );
+add_action( 'admin_menu', array( 'Mlsimport_Saved_Search_Editor', 'menu' ) );
 add_action( 'init', array( 'Mlsimport_Property_Section_Shortcodes', 'register' ) );
 // Property-section Gutenberg blocks (mlsimport/property-*, "MLSImport — Property"
 // category) are intentionally NOT registered — we don't expose them as blocks.
@@ -541,8 +548,11 @@ function mlsimport_saas_event_mls_import_auto_function() {
     mlsimport_cron_heartbeat_check();
     mlsimport_import_health_watch_manual_run();
 
-    $mlsimport_active_lock = get_option( 'mlsimport_import_run_lock', array() );
-    if ( is_array( $mlsimport_active_lock ) && ! empty( $mlsimport_active_lock['task_id'] ) ) {
+    // The slot is read straight from the database, never through get_option():
+    // a wrong "missing option" cache entry hid a held slot from this watchdog
+    // on a Redis site (issue #403).
+    $mlsimport_active_lock = Mlsimport_Import_Task_Execution_WordPress_Environment::read_lock();
+    if ( ! empty( $mlsimport_active_lock['task_id'] ) ) {
         $mlsimport_revive = $mlsimport->admin->mlsimport_import_task_execution()->revive( (int) $mlsimport_active_lock['task_id'] );
         if ( true === ( $mlsimport_revive['revived'] ?? false ) ) {
             mlsimport_saas_single_write_import_custom_logs( 'Hourly watchdog revived the import worker chain for task ' . (int) $mlsimport_active_lock['task_id'] . '.' . PHP_EOL, 'manual' );

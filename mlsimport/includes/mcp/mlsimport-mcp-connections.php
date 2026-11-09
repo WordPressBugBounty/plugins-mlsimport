@@ -5,21 +5,21 @@
  * Each function here is the body of one AI tool. A tool is a thin wrapper:
  * it reads its input, calls the plugin function that already does the work,
  * and returns that function's result.
- *   - list-available-mls reads the catalogue from mlsimport_saas_request_list()
+ *   - mls-read (action list-available-mls) reads the catalogue from mlsimport_saas_request_list()
  *     (the list the Add-MLS drawer's picker shows).
- *   - mls-credential-fields asks the Provider Family adapter, the same source
+ *   - mls-read (action mls-credential-fields) asks the Provider Family adapter, the same source
  *     the drawer uses to show its credential inputs.
- *   - add-mls-connection runs mlsimport_connections_add_execute() and then
+ *   - mls-change (action add-mls-connection) runs mlsimport_connections_add_execute() and then
  *     mlsimport_connections_seed_execute(), the two steps the drawer runs.
  *
  * Tools never return a credential value.
  *
  * Public interface:
- *   mlsimport_mcp_connection_tools()   the tools of this file
+ *   mlsimport_mcp_connection_actions()   the tools of this file
  *   mlsimport_mcp_mls_catalogue()                  catalogue as mls_id => name
- *   mlsimport_mcp_list_available_mls( $input )     tool: list-available-mls
- *   mlsimport_mcp_mls_credential_fields( $input )  tool: mls-credential-fields
- *   mlsimport_mcp_add_mls_connection( $input )     tool: add-mls-connection
+ *   mlsimport_mcp_list_available_mls( $input )     tool: mls-read (action list-available-mls)
+ *   mlsimport_mcp_mls_credential_fields( $input )  tool: mls-read (action mls-credential-fields)
+ *   mlsimport_mcp_add_mls_connection( $input )     tool: mls-change (action add-mls-connection)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -37,7 +37,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_connection_tools(): array {
+function mlsimport_mcp_connection_actions(): array {
 	$text    = array( 'type' => 'string' );
 	$integer = array( 'type' => 'integer' );
 
@@ -52,7 +52,7 @@ function mlsimport_mcp_connection_tools(): array {
 		),
 		'mls-credential-fields' => array(
 			'label'       => 'Credentials an MLS needs',
-			'description' => 'Names the credentials an MLS needs, so you can ask the client for them. Needs the MLS id from list-available-mls.',
+			'description' => 'Names the credentials an MLS needs, so you can ask the client for them. Needs the MLS id from mls-read (action list-available-mls).',
 			'input'       => array( 'mls_id' => $integer ),
 			'required'    => array( 'mls_id' ),
 			'callback'    => 'mlsimport_mcp_mls_credential_fields',
@@ -60,12 +60,12 @@ function mlsimport_mcp_connection_tools(): array {
 		),
 		'add-mls-connection' => array(
 			'label'       => 'Add an MLS connection',
-			'description' => 'Tests the MLS credentials, saves the MLS connection, then gathers the MLS fields and fills the field mapping with the theme defaults. Needs a connected account (account-connect), the MLS id (list-available-mls) and the credentials named by mls-credential-fields. On failure, repeat the reason to the client. Credential values are never returned.',
+			'description' => 'Tests the MLS credentials, saves the MLS connection, then gathers the MLS fields and fills the field mapping with the theme defaults. Needs a connected account (mls-change (action account-connect)), the MLS id (mls-read (action list-available-mls)) and the credentials named by mls-read (action mls-credential-fields). On failure, repeat the reason to the client. Credential values are never returned.',
 			'input'       => array(
 				'mls_id'      => $integer,
 				'credentials' => array(
 					'type'                 => 'object',
-					'description'          => 'Credential values keyed by the names from mls-credential-fields.',
+					'description'          => 'Credential values keyed by the names from mls-read (action mls-credential-fields).',
 					'additionalProperties' => array( 'type' => 'string' ),
 				),
 			),
@@ -105,7 +105,7 @@ function mlsimport_mcp_mls_catalogue() {
 }
 
 /**
- * Tool list-available-mls: find an MLS and its id by name.
+ * Tool mls-read (action list-available-mls): find an MLS and its id by name.
  *
  * @param array $input {
  *     @type string $search Part of the MLS name (any letter case).
@@ -137,12 +137,12 @@ function mlsimport_mcp_list_available_mls( array $input ) {
 }
 
 /**
- * Tool mls-credential-fields: which credentials an MLS needs.
+ * Tool mls-read (action mls-credential-fields): which credentials an MLS needs.
  *
  * @param array $input {
- *     @type int $mls_id The MLS, from list-available-mls.
+ *     @type int $mls_id The MLS, from mls-read (action list-available-mls).
  * }
- * @return array|WP_Error The credential field names add-mls-connection expects.
+ * @return array|WP_Error The credential field names mls-change (action add-mls-connection) expects.
  */
 function mlsimport_mcp_mls_credential_fields( array $input ) {
 	$mls_id  = isset( $input['mls_id'] ) ? (int) $input['mls_id'] : 0;
@@ -152,24 +152,24 @@ function mlsimport_mcp_mls_credential_fields( array $input ) {
 	if ( $mls_id < 1 || ! $adapter->supported() ) {
 		return new WP_Error(
 			'mlsimport_mls_unsupported',
-			__( 'That MLS is not supported. Find the MLS id with list-available-mls first.', 'mlsimport' )
+			__( 'That MLS is not supported. Find the MLS id with mls-read (action list-available-mls) first.', 'mlsimport' )
 		);
 	}
 
 	return array(
 		'mls_id'            => $mls_id,
 		'credential_fields' => $adapter->credential_fields(),
-		'note'              => __( 'Ask the client for each value. They are provided by the MLS. Pass them to add-mls-connection under these exact names.', 'mlsimport' ),
+		'note'              => __( 'Ask the client for each value. They are provided by the MLS. Pass them to mls-change (action add-mls-connection) under these exact names.', 'mlsimport' ),
 	);
 }
 
 /**
- * Tool add-mls-connection: test and save an MLS Connection, then seed its mapping.
+ * Tool mls-change (action add-mls-connection): test and save an MLS Connection, then seed its mapping.
  *
  * @param array $input {
- *     @type int   $mls_id      The MLS, from list-available-mls.
+ *     @type int   $mls_id      The MLS, from mls-read (action list-available-mls).
  *     @type array $credentials Credential values keyed by the names from
- *                              mls-credential-fields.
+ *                              mls-read (action mls-credential-fields).
  * }
  * @return array|WP_Error The saved connection and the seed outcome, or the
  *                        plugin's own reason for refusing.
@@ -186,7 +186,7 @@ function mlsimport_mcp_add_mls_connection( array $input ) {
 	if ( ! isset( $catalogue[ $mls_id ] ) ) {
 		return new WP_Error(
 			'mlsimport_mls_not_in_catalogue',
-			__( 'That MLS id is not in the catalogue. Find it with list-available-mls first.', 'mlsimport' )
+			__( 'That MLS id is not in the catalogue. Find it with mls-read (action list-available-mls) first.', 'mlsimport' )
 		);
 	}
 
@@ -208,7 +208,7 @@ function mlsimport_mcp_add_mls_connection( array $input ) {
 		'mls_name'       => $catalogue[ $mls_id ],
 		'mapping_seeded' => (bool) $seed['seeded'],
 		'note'           => $seed['seeded']
-			? __( 'The MLS Connection is saved and its field mapping is filled with the theme defaults. Next: create-task.', 'mlsimport' )
+			? __( 'The MLS Connection is saved and its field mapping is filled with the theme defaults. Next: import-change (action create-task).', 'mlsimport' )
 			: __( 'The MLS Connection is saved, but its fields are not gathered yet. Opening MLSImport > Settings > Field Options in wp-admin gathers them.', 'mlsimport' ),
 	);
 }

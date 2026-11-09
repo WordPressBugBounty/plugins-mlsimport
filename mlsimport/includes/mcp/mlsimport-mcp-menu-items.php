@@ -13,10 +13,10 @@
  * items share a number.
  *
  * Public interface:
- *   mlsimport_mcp_menu_item_tools()                         the tools of this file
+ *   mlsimport_mcp_menu_item_actions()                         the tools of this file
  *   mlsimport_mcp_menu_require( $menu_id )                  the menu, or the refusal
  *   mlsimport_mcp_menu_place_item( $menu_id, $item_id, $position )   renumber with the item at $position
- *   mlsimport_mcp_add_menu_item( $input )                   tool: add-menu-item
+ *   mlsimport_mcp_add_menu_item( $input )                   tool: menus-change (action add-menu-item)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -31,15 +31,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_menu_item_tools(): array {
+function mlsimport_mcp_menu_item_actions(): array {
 	return array(
 		'add-menu-item' => array(
 			'label'       => 'Add a menu item',
-			'description' => 'Adds one item to a menu from list-menus: a page or post (type page / post / another post type, with object_id), a category or other term (type = the taxonomy, with object_id), or a custom link (type custom, with url and title). Without a title a page, post or term item shows its own name. parent puts it under another item of the same menu; position puts it at that place (1 = first), otherwise it goes last.',
+			'description' => 'Adds one item to a menu from site-read (action list-menus): a page or post (type page / post / another post type, with object_id), a category or other term (type = the taxonomy, with object_id), or a custom link (type custom, with url and title). Without a title a page, post or term item shows its own name. parent puts it under another item of the same menu; position puts it at that place (1 = first), otherwise it goes last.',
 			'input'       => array(
 				'menu_id'   => array(
 					'type'        => 'integer',
-					'description' => 'The menu id, from list-menus.',
+					'description' => 'The menu id, from site-read (action list-menus).',
 				),
 				'menu_type' => mlsimport_mcp_menu_type_input(),
 				'type'      => array(
@@ -83,7 +83,7 @@ function mlsimport_mcp_menu_item_tools(): array {
 function mlsimport_mcp_menu_require( int $menu_id ) {
 	$menu = $menu_id > 0 ? wp_get_nav_menu_object( $menu_id ) : false;
 	if ( ! $menu ) {
-		return new WP_Error( 'mlsimport_menu_unknown', __( 'There is no menu with that id. Read the menus with list-menus.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_menu_unknown', __( 'There is no menu with that id. Read the menus with site-read (action list-menus).', 'mlsimport' ) );
 	}
 	return $menu;
 }
@@ -141,7 +141,7 @@ function mlsimport_mcp_menu_check_parent( int $menu_id, int $parent_id ) {
 	if ( 0 === $parent_id || ( is_nav_menu_item( $parent_id ) && has_term( $menu_id, 'nav_menu', $parent_id ) ) ) {
 		return null;
 	}
-	return new WP_Error( 'mlsimport_menu_parent_unknown', __( 'The parent must be an item_id of the same menu, from list-menus.', 'mlsimport' ) );
+	return new WP_Error( 'mlsimport_menu_parent_unknown', __( 'The parent must be an item_id of the same menu, from site-read (action list-menus).', 'mlsimport' ) );
 }
 
 /**
@@ -196,13 +196,13 @@ function mlsimport_mcp_menu_item_target( array $input ) {
 }
 
 /**
- * Tool add-menu-item: one item added to a menu.
+ * Tool menus-change (action add-menu-item): one item added to a menu.
  *
  * Step by step:
  * 1. The menu, the target and the parent must be right; a refusal adds nothing.
  * 2. Add the item, last.
  * 3. When a position is given, move it there and renumber the menu.
- * 4. Answer with the item as list-menus shows it.
+ * 4. Answer with the item as site-read (action list-menus) shows it.
  *
  * @param array $input menu_id, type, object_id, url, title, parent, position.
  * @return array|WP_Error The new item, or the refusal.

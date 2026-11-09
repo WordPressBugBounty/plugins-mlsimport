@@ -2,6 +2,7 @@
 /**
  * Standalone (theme_id 990) per-term settings: a featured image and an HTML
  * description for every plugin taxonomy term.
+ * Also renders the standalone archive hero and description from those fields.
  *
  * The id coercion is pure PHP (no WordPress, no DB) so it is unit-testable in
  * isolation; the render / save / enqueue methods are thin WordPress wrappers.
@@ -17,6 +18,38 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Adds an image + HTML-description settings area to every plugin taxonomy term.
  */
 class Mlsimport_Term_Meta {
+	/**
+	 * Render a standalone term's hero and description using its existing fields.
+	 *
+	 * The attachment fills the hero behind the escaped term title. HTML description
+	 * wins over the regular description; empty descriptions produce no extra wrapper.
+	 * Called only by the standalone archive template, before its listing grid.
+	 *
+	 * @param WP_Term $term Current archive term.
+	 * @return string Escaped hero and allowed description HTML, filterable by extensions.
+	 */
+	public static function archive_header( WP_Term $term ): string {
+		$image_id = (int) get_term_meta( $term->term_id, self::IMAGE_KEY, true );
+		$image = $image_id ? wp_get_attachment_image( $image_id, 'full', false, array(
+			'class' => 'mlsimport-term-hero__image',
+			'alt' => '',
+			'loading' => 'eager',
+		) ) : '';
+
+		// A decorative background image and overlay keep the title readable.
+		$html = '<header class="mlsimport-term-hero">' . $image;
+		$html .= '<h1 class="mlsimport-term-hero__title">' . esc_html( $term->name ) . '</h1></header>';
+
+		// Render one description, falling back to WordPress's formatted term description.
+		$description = trim( (string) get_term_meta( $term->term_id, self::HTML_KEY, true ) );
+		$description = '' !== $description ? wpautop( $description ) : term_description( $term->term_id );
+		if ( '' !== trim( $description ) ) {
+			$html .= '<div class="mlsimport-term-description">' . wp_kses_post( $description ) . '</div>';
+		}
+
+		/** Filter the term archive header HTML. Extensions must return safe HTML. */
+		return (string) apply_filters( 'mlsimport_term_archive_header', $html, $term );
+	}
 
 	/** Term meta key: featured-image attachment id. */
 	const IMAGE_KEY = 'mlsimport_term_image_id';

@@ -4,14 +4,14 @@
  *
  * The other tools take images by attachment id (a hero background, an
  * agent photo, a category image). These two tools give the AI those ids:
- * list-media finds the images the Media Library has, upload-media brings a
+ * site-read (action list-media) finds the images the Media Library has, content-change (action upload-media) brings a
  * new one in from a URL, as "Add New" on the Media screen does with a file.
  *
  * Public interface:
- *   mlsimport_mcp_media_tools()          the tools of this file
+ *   mlsimport_mcp_media_actions()          the tools of this file
  *   mlsimport_mcp_media_summary( $id )   one image, as the answers show it
- *   mlsimport_mcp_list_media( $input )   tool: list-media
- *   mlsimport_mcp_upload_media( $input ) tool: upload-media
+ *   mlsimport_mcp_list_media( $input )   tool: site-read (action list-media)
+ *   mlsimport_mcp_upload_media( $input ) tool: content-change (action upload-media)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Images per list-media answer. */
+/** Images per site-read (action list-media) answer. */
 const MLSIMPORT_MCP_MEDIA_PER_PAGE = 50;
 
 /**
@@ -29,7 +29,7 @@ const MLSIMPORT_MCP_MEDIA_PER_PAGE = 50;
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_media_tools(): array {
+function mlsimport_mcp_media_actions(): array {
 	return array(
 		'list-media'   => array(
 			'label'       => 'Images in the Media Library',
@@ -88,7 +88,7 @@ function mlsimport_mcp_media_summary( int $attachment_id ): array {
 }
 
 /**
- * Tool list-media: the images of the Media Library, newest first.
+ * Tool site-read (action list-media): the images of the Media Library, newest first.
  *
  * @param array $input The tool input: search (title or file name text), page.
  * @return array The images, the total and the paging.
@@ -121,7 +121,7 @@ function mlsimport_mcp_list_media( array $input ): array {
 }
 
 /**
- * Tool upload-media: bring an image in from a URL.
+ * Tool content-change (action upload-media): bring an image in from a URL.
  *
  * Step by step:
  * 1. The URL must be http(s).

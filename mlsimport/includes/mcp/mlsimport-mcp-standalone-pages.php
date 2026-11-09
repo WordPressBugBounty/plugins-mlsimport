@@ -2,7 +2,7 @@
 /**
  * AI tools (MCP), standalone mode only: build a page from the page blocks.
  *
- * The tool create-page writes a WordPress page whose content is a list of
+ * The tool design-change (action create-page) writes a WordPress page whose content is a list of
  * the plugin's page blocks (search form, property list, slider, map ...), in
  * the format of the page builder the client uses:
  *   - gutenberg: one dynamic block comment per page block
@@ -12,20 +12,20 @@
  *     MLSImport widget per page block) and the meta Elementor needs to open
  *     the page in its editor.
  * Both paths render through the one page-block dispatcher, so the page looks
- * the same as one built by hand in that editor. The tool add-page-blocks
+ * the same as one built by hand in that editor. The tool design-change (action add-page-blocks)
  * (mlsimport-mcp-standalone-pages-add.php) appends page blocks to a page that
- * exists, with the same checks and value rules; page-blocks, update-page-block
- * and remove-page-block (mlsimport-mcp-standalone-pages-edit.php) read and
+ * exists, with the same checks and value rules; design-read (action page-blocks), design-change (action update-page-block)
+ * and standalone-delete (action remove-page-block) (mlsimport-mcp-standalone-pages-edit.php) read and
  * change the blocks a page already has.
  *
  * Public interface:
- *   mlsimport_mcp_standalone_page_tools()      the tools of this file
+ *   mlsimport_mcp_standalone_page_actions()      the tools of this file
  *   mlsimport_mcp_page_blocks_schema()         input schema of a blocks list
  *   mlsimport_mcp_page_blocks_input( $blocks ) check the blocks the AI sent
  *   mlsimport_mcp_gutenberg_name( $slug )      the editor's block name
  *   mlsimport_mcp_gutenberg_attributes( $slug, $options ) typed attributes
  *   mlsimport_mcp_gutenberg_block( $slug, $options ) one block comment
- *   mlsimport_mcp_create_page( $input )        tool: create-page
+ *   mlsimport_mcp_create_page( $input )        tool: design-change (action create-page)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -43,11 +43,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_standalone_page_tools(): array {
+function mlsimport_mcp_standalone_page_actions(): array {
 	return array(
 		'create-page'     => array(
 			'label'       => 'Create a page from page blocks',
-			'description' => 'Creates a WordPress page built from the plugin\'s page blocks, for the Gutenberg block editor or for Elementor. Block names and their options come from list-page-blocks. The page is a draft unless status is publish; the answer has the link to preview it and the link to edit it in the chosen builder.',
+			'description' => 'Creates a WordPress page built from the plugin\'s page blocks, for the Gutenberg block editor or for Elementor. Block names and their options come from design-read (action list-page-blocks). The page is a draft unless status is publish; the answer has the link to preview it and the link to edit it in the chosen builder.',
 			'input'       => array(
 				'title'   => array( 'type' => 'string' ),
 				'builder' => array(
@@ -68,7 +68,7 @@ function mlsimport_mcp_standalone_page_tools(): array {
 		),
 		'add-page-blocks' => array(
 			'label'       => 'Add page blocks to an existing page',
-			'description' => 'Appends the plugin\'s page blocks to the end of an existing page. The page builder is read from the page itself: a page built with Elementor gets the blocks as Elementor widgets, any other page gets them as blocks of the block editor. Block names and their options come from list-page-blocks. The answer has the link to preview the page and the link to edit it in its builder.',
+			'description' => 'Appends the plugin\'s page blocks to the end of an existing page. The page builder is read from the page itself: a page built with Elementor gets the blocks as Elementor widgets, any other page gets them as blocks of the block editor. Block names and their options come from design-read (action list-page-blocks). The answer has the link to preview the page and the link to edit it in its builder.',
 			'input'       => array(
 				'page_id' => array(
 					'type'        => 'integer',
@@ -84,14 +84,14 @@ function mlsimport_mcp_standalone_page_tools(): array {
 }
 
 /**
- * The input schema of the blocks list, shared by create-page and add-page-blocks.
+ * The input schema of the blocks list, shared by design-change (action create-page) and design-change (action add-page-blocks).
  *
  * @return array<string, mixed> JSON schema of the blocks array.
  */
 function mlsimport_mcp_page_blocks_schema(): array {
 	return array(
 		'type'        => 'array',
-		'description' => 'The page blocks in page order. Each: { "block": slug from list-page-blocks, "options": { option name: value } }.',
+		'description' => 'The page blocks in page order. Each: { "block": slug from design-read (action list-page-blocks), "options": { option name: value } }.',
 		'items'       => array(
 			'type'                 => 'object',
 			'properties'           => array(
@@ -126,7 +126,7 @@ function mlsimport_mcp_page_blocks_schema(): array {
 function mlsimport_mcp_page_blocks_input( array $blocks ) {
 	$manifest = mlsimport_get_page_blocks();
 	if ( empty( $blocks ) ) {
-		return new WP_Error( 'mlsimport_blocks_missing', __( 'Name at least one page block. See them with list-page-blocks.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_blocks_missing', __( 'Name at least one page block. See them with design-read (action list-page-blocks).', 'mlsimport' ) );
 	}
 
 	$rows = array();
@@ -219,7 +219,7 @@ function mlsimport_mcp_gutenberg_block( string $slug, array $options ): string {
 }
 
 /**
- * Tool create-page: write a page made of page blocks for one page builder.
+ * Tool design-change (action create-page): write a page made of page blocks for one page builder.
  *
  * Step by step:
  * 1. Refuse an unknown block or option, and the elementor builder when

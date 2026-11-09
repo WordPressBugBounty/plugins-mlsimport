@@ -1,26 +1,26 @@
 <?php
 /**
- * AI tools (MCP): the daily listing-changes email.
+ * AI tools (MCP): the daily import-read (action listing-changes) email.
  *
  * Each function here is the body of one AI tool, a thin wrapper around the
  * code of the Notifications section of the Listing Changes page (wp-admin):
- *   - get-notification-settings reads Mlsimport_Listing_Notification_Settings
+ *   - settings-read (action get-notification-settings) reads Mlsimport_Listing_Notification_Settings
  *     (get() for the global part, connection() for each MLS).
- *   - update-notification-settings saves the global part with save(); a part
+ *   - settings-change (action update-notification-settings) saves the global part with save(); a part
  *     that is not named keeps its value.
- *   - update-notification-filter saves one MLS's switch (save()) and filter
+ *   - settings-change (action update-notification-filter) saves one MLS's switch (save()) and filter
  *     (save_filter()), or forgets the filter (reset_filter()).
- *   - send-digest-now runs Mlsimport_Listing_Notification_Digest::run_for(),
+ *   - settings-change (action send-digest-now) runs Mlsimport_Listing_Notification_Digest::run_for(),
  *     the daily job, for one MLS right away.
  *
  * Reading the listing changes themselves lives in mlsimport-mcp-events.php.
  *
  * Public interface:
- *   mlsimport_mcp_notification_tools()                    the tools of this file
- *   mlsimport_mcp_get_notification_settings()             tool: get-notification-settings
- *   mlsimport_mcp_update_notification_settings( $input )  tool: update-notification-settings
- *   mlsimport_mcp_update_notification_filter( $input )    tool: update-notification-filter
- *   mlsimport_mcp_send_digest_now( $input )               tool: send-digest-now
+ *   mlsimport_mcp_notification_actions()                    the tools of this file
+ *   mlsimport_mcp_get_notification_settings()             tool: settings-read (action get-notification-settings)
+ *   mlsimport_mcp_update_notification_settings( $input )  tool: settings-change (action update-notification-settings)
+ *   mlsimport_mcp_update_notification_filter( $input )    tool: settings-change (action update-notification-filter)
+ *   mlsimport_mcp_send_digest_now( $input )               tool: settings-change (action send-digest-now)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -38,20 +38,20 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_notification_tools(): array {
+function mlsimport_mcp_notification_actions(): array {
 	$strings = array(
 		'type'  => 'array',
 		'items' => array( 'type' => 'string' ),
 	);
 	$mls_id  = array(
 		'type'        => 'integer',
-		'description' => 'The MLS id of one of the site\'s MLS Connections, from list-mls-connections.',
+		'description' => 'The MLS id of one of the site\'s MLS Connections, from mls-read (action list-mls-connections).',
 	);
 
 	return array(
 		'get-notification-settings'    => array(
 			'label'       => 'Listing change email settings',
-			'description' => 'Reads the settings of the daily listing-changes email: which kinds of change are mailed, to which addresses and, per MLS Connection, whether it is on and its filter.',
+			'description' => 'Reads the settings of the daily import-read (action listing-changes) email: which kinds of change are mailed, to which addresses and, per MLS Connection, whether it is on and its filter.',
 			'input'       => array(),
 			'required'    => array(),
 			'callback'    => 'mlsimport_mcp_get_notification_settings',
@@ -59,7 +59,7 @@ function mlsimport_mcp_notification_tools(): array {
 		),
 		'update-notification-settings' => array(
 			'label'       => 'Change the listing change email settings',
-			'description' => 'Changes which kinds of change are mailed and to which addresses (one setup for the whole site). A part you do not name keeps its value. The kinds are listed by get-notification-settings.',
+			'description' => 'Changes which kinds of change are mailed and to which addresses (one setup for the whole site). A part you do not name keeps its value. The kinds are listed by settings-read (action get-notification-settings).',
 			'input'       => array(
 				'event_types' => $strings,
 				'emails'      => $strings,
@@ -95,7 +95,7 @@ function mlsimport_mcp_notification_tools(): array {
 		),
 		'send-digest-now'              => array(
 			'label'       => 'Send the listing change email now',
-			'description' => 'Sends the listing-changes email of one MLS Connection right now instead of waiting for the daily job. It mails the changes since the last email; when there are none, or the email is off for that MLS, nothing is sent. This sends real email.',
+			'description' => 'Sends the import-read (action listing-changes) email of one MLS Connection right now instead of waiting for the daily job. It mails the changes since the last email; when there are none, or the email is off for that MLS, nothing is sent. This sends real email.',
 			'input'       => array( 'mls_id' => $mls_id ),
 			'required'    => array( 'mls_id' ),
 			'callback'    => 'mlsimport_mcp_send_digest_now',
@@ -105,7 +105,7 @@ function mlsimport_mcp_notification_tools(): array {
 }
 
 /**
- * Tool get-notification-settings: the daily email's settings.
+ * Tool settings-read (action get-notification-settings): the daily email's settings.
  *
  * @return array The kinds that can be mailed, the ticked kinds, the addresses,
  *               and each MLS Connection's switch and filter.
@@ -134,13 +134,13 @@ function mlsimport_mcp_get_notification_settings(): array {
 }
 
 /**
- * Tool update-notification-settings: the kinds mailed and the addresses.
+ * Tool settings-change (action update-notification-settings): the kinds mailed and the addresses.
  *
  * @param array $input {
  *     @type string[] $event_types The kinds to mail (replaces the list).
  *     @type string[] $emails      The addresses (replaces the list).
  * }
- * @return array The settings as saved (see get-notification-settings).
+ * @return array The settings as saved (see settings-read (action get-notification-settings)).
  */
 function mlsimport_mcp_update_notification_settings( array $input ): array {
 	// The page's save replaces both lists, so a list that was not named is
@@ -156,7 +156,7 @@ function mlsimport_mcp_update_notification_settings( array $input ): array {
 }
 
 /**
- * Tool update-notification-filter: one MLS Connection's switch and filter.
+ * Tool settings-change (action update-notification-filter): one MLS Connection's switch and filter.
  *
  * Step by step:
  * 1. The MLS must be one of the site's MLS Connections.
@@ -198,7 +198,7 @@ function mlsimport_mcp_update_notification_filter( array $input ) {
 }
 
 /**
- * Tool send-digest-now: run the daily email job for one MLS Connection now.
+ * Tool settings-change (action send-digest-now): run the daily email job for one MLS Connection now.
  *
  * @param array $input {
  *     @type int $mls_id The MLS Connection.

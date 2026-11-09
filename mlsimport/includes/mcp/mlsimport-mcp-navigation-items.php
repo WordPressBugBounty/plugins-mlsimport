@@ -2,12 +2,12 @@
 /**
  * AI tools (MCP): the items of a block-theme Navigation menu.
  *
- * The tools add-menu-item, update-menu-item and remove-menu-item come here when the
+ * The tools menus-change (action add-menu-item), menus-change (action update-menu-item) and site-delete (action remove-menu-item) come here when the
  * menu is a Navigation menu (mlsimport_mcp_item_is_navigation()). An item is
- * one block of the menu, numbered in menu order by list-menus
+ * one block of the menu, numbered in menu order by site-read (action list-menus)
  * (mlsimport-mcp-navigation.php); the whole menu is rewritten on every change
  * (mlsimport_mcp_navigation_save()), so the numbers can shift and the AI
- * reads list-menus again before the next change.
+ * reads site-read (action list-menus) again before the next change.
  *
  * Links are written with the attributes the Site Editor writes:
  *   a page or post   {"label","type":"page","id","url","kind":"post-type"}
@@ -16,9 +16,9 @@
  *
  * Public interface:
  *   mlsimport_mcp_item_is_navigation( $input )          true when the call names a Navigation menu
- *   mlsimport_mcp_navigation_add_item( $input )         add-menu-item
- *   mlsimport_mcp_navigation_update_item( $input )      update-menu-item
- *   mlsimport_mcp_navigation_remove_item( $input )      remove-menu-item
+ *   mlsimport_mcp_navigation_add_item( $input )         menus-change (action add-menu-item)
+ *   mlsimport_mcp_navigation_update_item( $input )      menus-change (action update-menu-item)
+ *   mlsimport_mcp_navigation_remove_item( $input )      site-delete (action remove-menu-item)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -49,7 +49,7 @@ function mlsimport_mcp_navigation_is_link( array $node ): bool {
 }
 
 /**
- * The link attributes of a new item, from the same inputs add-menu-item takes for a classic menu.
+ * The link attributes of a new item, from the same inputs menus-change (action add-menu-item) takes for a classic menu.
  *
  * @param array $input type, object_id, url, title.
  * @return array|WP_Error label, type, id, url, kind; or the refusal.
@@ -98,7 +98,7 @@ function mlsimport_mcp_navigation_check_parent( array $nodes, int $parent_id, in
 		return null;
 	}
 	if ( ! isset( $nodes[ $parent_id ] ) || ! mlsimport_mcp_navigation_is_link( $nodes[ $parent_id ] ) ) {
-		return new WP_Error( 'mlsimport_menu_parent_unknown', __( 'The parent must be the item_id of a link of the same menu, from list-menus.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_menu_parent_unknown', __( 'The parent must be the item_id of a link of the same menu, from site-read (action list-menus).', 'mlsimport' ) );
 	}
 	// Up from the parent to the top: meeting the item itself would make a loop.
 	for ( $up = $parent_id; 0 !== $up; $up = (int) $nodes[ $up ]['parent'] ) {
@@ -219,11 +219,11 @@ function mlsimport_mcp_navigation_update_item( array $input ) {
 	$tree  = mlsimport_mcp_navigation_nodes( (string) $post->post_content );
 	$index = (int) ( $input['item_id'] ?? 0 );
 	if ( ! isset( $tree['nodes'][ $index ] ) ) {
-		return new WP_Error( 'mlsimport_menu_item_unknown', __( 'There is no item with that item_id in this menu. Read the items with list-menus.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_menu_item_unknown', __( 'There is no item with that item_id in this menu. Read the items with site-read (action list-menus).', 'mlsimport' ) );
 	}
 	$node = $tree['nodes'][ $index ];
 	if ( ! mlsimport_mcp_navigation_is_link( $node ) ) {
-		return new WP_Error( 'mlsimport_menu_item_not_link', sprintf( /* translators: %s: block type. */ __( 'This item is a %s block: it has no title, link or parent to change. remove-menu-item removes it.', 'mlsimport' ), str_replace( 'core/', '', $node['name'] ) ) );
+		return new WP_Error( 'mlsimport_menu_item_not_link', sprintf( /* translators: %s: block type. */ __( 'This item is a %s block: it has no title, link or parent to change. site-delete (action remove-menu-item) removes it.', 'mlsimport' ), str_replace( 'core/', '', $node['name'] ) ) );
 	}
 	if ( isset( $input['url'] ) && 'custom' !== ( $node['attrs']['kind'] ?? 'custom' ) ) {
 		return new WP_Error( 'mlsimport_menu_url_not_custom', __( 'Only a custom link has a url. A page, post or term item links to its page, post or term.', 'mlsimport' ) );
@@ -270,7 +270,7 @@ function mlsimport_mcp_navigation_remove_item( array $input ) {
 	$tree  = mlsimport_mcp_navigation_nodes( (string) $post->post_content );
 	$index = (int) ( $input['item_id'] ?? 0 );
 	if ( ! isset( $tree['nodes'][ $index ] ) ) {
-		return new WP_Error( 'mlsimport_menu_item_unknown', __( 'There is no item with that item_id in this menu. Read the items with list-menus.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_menu_item_unknown', __( 'There is no item with that item_id in this menu. Read the items with site-read (action list-menus).', 'mlsimport' ) );
 	}
 
 	// Its children move up into its place; then the node is gone.

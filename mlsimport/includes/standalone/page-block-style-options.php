@@ -69,6 +69,12 @@ function mlsimport_page_block_style_row( string $label, string $kind, string $se
  */
 function mlsimport_page_block_style_table( string $slug ): array {
 	switch ( $slug ) {
+		case 'market_report':
+			return array(
+				'accent' => mlsimport_page_block_style_row( __( 'Chart color', 'mlsimport' ), 'color', '.mlsimport-report-bar rect', 'fill:%s;', 'report_accent' ),
+				'text' => mlsimport_page_block_style_row( __( 'Text color', 'mlsimport' ), 'color', '.mlsimport-report-document', 'color:%s;', 'report_text' ),
+				'background' => mlsimport_page_block_style_row( __( 'Report background', 'mlsimport' ), 'color', '.mlsimport-report-document', 'background-color:%s;', 'report_background' ),
+			);
 		case 'item_list':
 		case 'list_by_id':
 		case 'half_map':
@@ -230,7 +236,7 @@ function mlsimport_page_block_style_form( string $slug ): array {
 	$e      = $search ? 'mlsimport_search_form_' : 'mlsimport_contact_form_';
 	$field  = $search
 		? $form . '__field input, ' . $form . '__field select, ' . $form . '__field .mlsimport-ms__control, ' . $form . '__field .mlsimport-range__toggle, ' . $form . '__field .mlsimport-bedsbaths__toggle'
-		: $form . '__field input:not([type="checkbox"]):not([type="radio"]), ' . $form . '__field select, ' . $form . '__field textarea';
+		: $form . '__field input:not([type="checkbox"]):not([type="radio"]), ' . $form . '__field select, ' . $form . '__field .mlsimport-interest__trigger, ' . $form . '__field textarea';
 	$label  = $search ? $form . '__field > span' : $form . '__field > span, ' . $form . '__field > legend';
 	$button = $form . '__submit';
 	$rows   = array(

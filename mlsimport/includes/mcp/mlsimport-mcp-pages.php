@@ -4,7 +4,7 @@
  *
  * These tools work on every site, theme mode or standalone: they read and
  * change plain WordPress pages, the same posts Pages -> All Pages lists. The
- * other page tools (create-page, page-blocks ...) need a page id; list-pages
+ * other page tools (design-change (action create-page), design-read (action page-blocks) ...) need a page id; site-read (action list-pages)
  * is where that id comes from.
  *
  * How a page is described to the AI (mlsimport_mcp_page_summary()):
@@ -13,9 +13,9 @@
  *   (elementor or gutenberg), is_front_page, is_posts_page.
  *
  * Public interface:
- *   mlsimport_mcp_page_tools()             the tools of this file
+ *   mlsimport_mcp_page_actions()             the tools of this file
  *   mlsimport_mcp_page_summary( $page )    one page, as the tools answer it
- *   mlsimport_mcp_list_pages( $input )     tool: list-pages
+ *   mlsimport_mcp_list_pages( $input )     tool: site-read (action list-pages)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** How many pages one list-pages answer holds. */
+/** How many pages one site-read (action list-pages) answer holds. */
 define( 'MLSIMPORT_MCP_PAGES_PER_PAGE', 50 );
 
 /**
@@ -33,7 +33,7 @@ define( 'MLSIMPORT_MCP_PAGES_PER_PAGE', 50 );
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_page_tools(): array {
+function mlsimport_mcp_page_actions(): array {
 	return array(
 		'list-pages'  => array(
 			'label'       => 'List the pages',
@@ -59,11 +59,11 @@ function mlsimport_mcp_page_tools(): array {
 		),
 		'update-page' => array(
 			'label'       => 'Change a page',
-			'description' => 'Changes one page from list-pages. Only the fields you name change: status (publish, draft or private; publish makes the page live), title, slug (the last part of its address) and parent (the page_id it sits under, 0 = top level). The page\'s content is not touched.',
+			'description' => 'Changes one page from site-read (action list-pages). Only the fields you name change: status (publish, draft or private; publish makes the page live), title, slug (the last part of its address) and parent (the page_id it sits under, 0 = top level). The page\'s content is not touched.',
 			'input'       => array(
 				'page_id' => array(
 					'type'        => 'integer',
-					'description' => 'The page id, from list-pages.',
+					'description' => 'The page id, from site-read (action list-pages).',
 				),
 				'status'  => array(
 					'type'        => 'string',
@@ -80,7 +80,7 @@ function mlsimport_mcp_page_tools(): array {
 				),
 				'parent'  => array(
 					'type'        => 'integer',
-					'description' => 'The page_id to sit under, from list-pages; 0 = top level.',
+					'description' => 'The page_id to sit under, from site-read (action list-pages); 0 = top level.',
 				),
 			),
 			'required'    => array( 'page_id' ),
@@ -91,14 +91,14 @@ function mlsimport_mcp_page_tools(): array {
 }
 
 /**
- * Tool update-page: change the named fields of one page.
+ * Tool content-change (action update-page): change the named fields of one page.
  *
  * Step by step:
  * 1. The page must exist. A status must be draft, publish or private; a
  *    parent must be 0 or another page (never the page itself). A refusal
  *    changes nothing.
  * 2. Save only the named fields with wp_update_post(), the way the editor does.
- * 3. Answer with the page as list-pages shows it.
+ * 3. Answer with the page as site-read (action list-pages) shows it.
  *
  * @param array $input page_id, status, title, slug, parent.
  * @return array|WP_Error The page, or the refusal.
@@ -113,7 +113,7 @@ function mlsimport_mcp_update_page( array $input ) {
 	if ( isset( $input['status'] ) ) {
 		$status = sanitize_key( (string) $input['status'] );
 		if ( ! in_array( $status, array( 'draft', 'publish', 'private' ), true ) ) {
-			return new WP_Error( 'mlsimport_page_status_unknown', __( 'status must be draft, publish or private. To trash a page use delete-page.', 'mlsimport' ) );
+			return new WP_Error( 'mlsimport_page_status_unknown', __( 'status must be draft, publish or private. To trash a page use site-delete (action delete-page).', 'mlsimport' ) );
 		}
 		$changes['post_status'] = $status;
 	}
@@ -121,7 +121,7 @@ function mlsimport_mcp_update_page( array $input ) {
 		$parent_id = (int) $input['parent'];
 		$parent    = $parent_id > 0 ? get_post( $parent_id ) : null;
 		if ( $parent_id === (int) $page->ID || ( $parent_id > 0 && ( ! $parent || 'page' !== $parent->post_type ) ) ) {
-			return new WP_Error( 'mlsimport_page_parent_unknown', __( 'parent must be 0 or the page_id of another page, from list-pages.', 'mlsimport' ) );
+			return new WP_Error( 'mlsimport_page_parent_unknown', __( 'parent must be 0 or the page_id of another page, from site-read (action list-pages).', 'mlsimport' ) );
 		}
 		$changes['post_parent'] = $parent_id;
 	}
@@ -163,7 +163,7 @@ function mlsimport_mcp_page_summary( $page ): array {
 }
 
 /**
- * Tool list-pages: the pages, 50 at a time.
+ * Tool site-read (action list-pages): the pages, 50 at a time.
  *
  * Step by step:
  * 1. Read the pages the way Pages -> All Pages does: by title, the asked

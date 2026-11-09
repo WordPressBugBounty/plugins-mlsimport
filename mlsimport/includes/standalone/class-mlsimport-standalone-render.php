@@ -7,6 +7,7 @@
  * so order is preserved and get_permalink()/thumbnail hit cache. Cards read
  * scalars from the listings row (returned keyed by post_id) — display-only meta
  * stays in postmeta. Markup lives in templates that consume this data.
+ * Map markers also expose the row's Featured flag without additional queries.
  *
  * @package Mlsimport
  */
@@ -353,6 +354,7 @@ class Mlsimport_Standalone_Render {
 	/**
 	 * Build the marker array from an already-prepared { posts, rows } set. One
 	 * builder so the query, by-IDs and viewport paths all emit identical markers.
+	 * Carries the local Featured flag so every map can distinguish featured pins.
 	 *
 	 * @param array $data { posts: WP_Post[], rows: array<int,object> }.
 	 * @return array
@@ -388,6 +390,7 @@ class Mlsimport_Standalone_Render {
 
 			$markers[] = array(
 				'post_id' => (int) $post->ID,
+				'featured' => ! empty( $row->featured ),
 				'lat'     => (float) $row->latitude,
 				'lng'     => (float) $row->longitude,
 				'price'   => null !== $row->price ? (float) $row->price : null,

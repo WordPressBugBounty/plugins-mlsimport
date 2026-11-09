@@ -5,6 +5,8 @@
  * Groups the imported RESO fields into named sections (Interior, Exterior,
  * Financial, ...) for the single-property page. One function resolves a
  * section's rows; the nine section render fns are thin callers.
+ * The shared agent-only policy removes private fields from both the catalog
+ * and ordered display rows, including values stored before the policy existed.
  *
  * @package Mlsimport
  */
@@ -12,6 +14,8 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/mlsimport-agent-only-fields.php';
 
 /**
  * Resolves a RESO field to the property-page section it belongs to.
@@ -675,7 +679,7 @@ class Mlsimport_Property_Field_Sections {
 	 * @return string[]
 	 */
 	public static function fields_in_map_order(): array {
-		return array_keys( self::MAP );
+		return array_values( array_diff( array_keys( self::MAP ), mlsimport_agent_only_fields() ) );
 	}
 
 	/**
@@ -912,10 +916,13 @@ function mlsimport_seed_field_defaults( array $options ): array {
  * after the ones they did.
  *
  * @param array $options The mlsimport_admin_fields_select option.
+ * Private fields are removed before ordering, so public sections and the
+ * property's dynamic editor cannot expose them through stale saved selections.
+ *
  * @return array<string,mixed> field => imported flag, in display order.
  */
 function mlsimport_property_fields_in_order( array $options ): array {
-	$fields = $options['mls-fields'];
+	$fields = array_diff_key( $options['mls-fields'], array_flip( mlsimport_agent_only_fields() ) );
 	// No saved drag order yet: return the fields in their stored order untouched.
 	if ( empty( $options['field_order'] ) || ! is_array( $options['field_order'] ) ) {
 		return $fields;

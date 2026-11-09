@@ -8,9 +8,9 @@
  * classic menu assigned to a location there shows nowhere.
  *
  * Public interface:
- *   mlsimport_mcp_menu_location_tools()        the tools of this file
+ *   mlsimport_mcp_menu_location_actions()        the tools of this file
  *   mlsimport_mcp_menu_locations()             every location with the menu it shows
- *   mlsimport_mcp_list_menu_locations( $input ) tool: list-menu-locations
+ *   mlsimport_mcp_list_menu_locations( $input ) tool: site-read (action list-menu-locations)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_menu_location_tools(): array {
+function mlsimport_mcp_menu_location_actions(): array {
 	return array(
 		'list-menu-locations'  => array(
 			'label'       => 'List the menu locations',
@@ -37,15 +37,15 @@ function mlsimport_mcp_menu_location_tools(): array {
 		),
 		'assign-menu-location' => array(
 			'label'       => 'Show a classic menu in a theme location',
-			'description' => 'Shows a classic menu from list-menus in one theme location from list-menu-locations, as Appearance -> Menus -> Manage Locations does. The menu that was in that location is replaced at once; the answer names it (replaced), so the same tool can put it back. On a block theme this shows nothing: its header uses a Navigation menu.',
+			'description' => 'Shows a classic menu from site-read (action list-menus) in one theme location from site-read (action list-menu-locations), as Appearance -> Menus -> Manage Locations does. The menu that was in that location is replaced at once; the answer names it (replaced), so the same tool can put it back. On a block theme this shows nothing: its header uses a Navigation menu.',
 			'input'       => array(
 				'menu_id'  => array(
 					'type'        => 'integer',
-					'description' => 'The classic menu id, from list-menus.',
+					'description' => 'The classic menu id, from site-read (action list-menus).',
 				),
 				'location' => array(
 					'type'        => 'string',
-					'description' => 'The location slug, from list-menu-locations.',
+					'description' => 'The location slug, from site-read (action list-menu-locations).',
 				),
 			),
 			'required'    => array( 'menu_id', 'location' ),
@@ -56,7 +56,7 @@ function mlsimport_mcp_menu_location_tools(): array {
 }
 
 /**
- * Tool assign-menu-location: one classic menu into one location.
+ * Tool menus-change (action assign-menu-location): one classic menu into one location.
  *
  * Step by step:
  * 1. The menu must be a classic menu and the location one the theme has.
@@ -109,7 +109,7 @@ function mlsimport_mcp_menu_locations(): array {
 }
 
 /**
- * Tool list-menu-locations.
+ * Tool site-read (action list-menu-locations).
  *
  * @param array $input Unused.
  * @return array locations, header_navigation, note (block theme).
@@ -121,7 +121,7 @@ function mlsimport_mcp_list_menu_locations( array $input ): array {
 		'header_navigation' => mlsimport_mcp_navigation_shown(),
 	);
 	if ( wp_is_block_theme() ) {
-		$answer['note'] = __( 'This is a block theme: a classic menu in a location shows nowhere. The header shows the Navigation menu header_navigation (0 = none); see list-menus.', 'mlsimport' );
+		$answer['note'] = __( 'This is a block theme: a classic menu in a location shows nowhere. The header shows the Navigation menu header_navigation (0 = none); see site-read (action list-menus).', 'mlsimport' );
 	}
 	return $answer;
 }

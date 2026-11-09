@@ -5,13 +5,13 @@
  * Each function here is the body of one AI tool. A tool is a thin wrapper:
  * it reads its input, calls the plugin function the Connections screen
  * already uses, and returns that function's result.
- *   - list-mls-connections reads mlsimport_connections_screen_data(), the data
+ *   - mls-read (action list-mls-connections) reads mlsimport_connections_screen_data(), the data
  *     the Connections table is drawn from.
- *   - get-mls-connection reads one record with Mlsimport_Connections::get().
- *   - edit-mls-connection-credentials runs mlsimport_connections_edit_execute()
+ *   - mls-read (action get-mls-connection) reads one record with Mlsimport_Connections::get().
+ *   - mls-change (action edit-mls-connection-credentials) runs mlsimport_connections_edit_execute()
  *     (the Edit drawer): test first, save only when the test passes.
- *   - test-mls-connection runs mlsimport_connections_run_test() (a row's Test).
- *   - reorder-mls-connections runs mlsimport_connections_reorder_execute()
+ *   - mls-change (action test-mls-connection) runs mlsimport_connections_run_test() (a row's Test).
+ *   - mls-change (action reorder-mls-connections) runs mlsimport_connections_reorder_execute()
  *     (the drag-reorder).
  *
  * Adding a connection lives in mlsimport-mcp-connections.php; removing one in
@@ -21,14 +21,14 @@
  * "set" or "not set", the way the Connections screen shows it.
  *
  * Public interface:
- *   mlsimport_mcp_connection_manage_tools()             the tools of this file
+ *   mlsimport_mcp_connection_manage_actions()             the tools of this file
  *   mlsimport_mcp_connection_view( $record )            one connection, no secrets
  *   mlsimport_mcp_require_connection( $mls_id )         refusal for an unknown MLS
- *   mlsimport_mcp_list_mls_connections()                tool: list-mls-connections
- *   mlsimport_mcp_get_mls_connection( $input )          tool: get-mls-connection
+ *   mlsimport_mcp_list_mls_connections()                tool: mls-read (action list-mls-connections)
+ *   mlsimport_mcp_get_mls_connection( $input )          tool: mls-read (action get-mls-connection)
  *   mlsimport_mcp_edit_mls_connection_credentials( $input )
- *   mlsimport_mcp_test_mls_connection( $input )         tool: test-mls-connection
- *   mlsimport_mcp_reorder_mls_connections( $input )     tool: reorder-mls-connections
+ *   mlsimport_mcp_test_mls_connection( $input )         tool: mls-change (action test-mls-connection)
+ *   mlsimport_mcp_reorder_mls_connections( $input )     tool: mls-change (action reorder-mls-connections)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -46,10 +46,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_connection_manage_tools(): array {
+function mlsimport_mcp_connection_manage_actions(): array {
 	$mls_id = array(
 		'type'        => 'integer',
-		'description' => 'The MLS id of one of the site\'s MLS Connections, from list-mls-connections.',
+		'description' => 'The MLS id of one of the site\'s MLS Connections, from mls-read (action list-mls-connections).',
 	);
 
 	return array(
@@ -71,12 +71,12 @@ function mlsimport_mcp_connection_manage_tools(): array {
 		),
 		'edit-mls-connection-credentials' => array(
 			'label'       => 'Change the credentials of an MLS connection',
-			'description' => 'Tests new credentials for an existing MLS Connection and saves them only when the test passes; a failed test changes nothing. Pass every credential named by mls-credential-fields. Credential values are never returned.',
+			'description' => 'Tests new credentials for an existing MLS Connection and saves them only when the test passes; a failed test changes nothing. Pass every credential named by mls-read (action mls-credential-fields). Credential values are never returned.',
 			'input'       => array(
 				'mls_id'      => $mls_id,
 				'credentials' => array(
 					'type'                 => 'object',
-					'description'          => 'Credential values keyed by the names from mls-credential-fields.',
+					'description'          => 'Credential values keyed by the names from mls-read (action mls-credential-fields).',
 					'additionalProperties' => array( 'type' => 'string' ),
 				),
 			),
@@ -151,12 +151,12 @@ function mlsimport_mcp_require_connection( int $mls_id ) {
 	}
 	return new WP_Error(
 		'mlsimport_not_a_connection',
-		__( 'That MLS is not one of this site\'s MLS Connections. See them with list-mls-connections.', 'mlsimport' )
+		__( 'That MLS is not one of this site\'s MLS Connections. See them with mls-read (action list-mls-connections).', 'mlsimport' )
 	);
 }
 
 /**
- * Tool list-mls-connections: every MLS Connection with status and activity.
+ * Tool mls-read (action list-mls-connections): every MLS Connection with status and activity.
  *
  * @return array The connections in priority order, plus the plan slots.
  */
@@ -173,7 +173,7 @@ function mlsimport_mcp_list_mls_connections(): array {
 }
 
 /**
- * Tool get-mls-connection: one MLS Connection, credentials masked.
+ * Tool mls-read (action get-mls-connection): one MLS Connection, credentials masked.
  *
  * @param array $input {
  *     @type int $mls_id The MLS Connection to read.
@@ -201,12 +201,12 @@ function mlsimport_mcp_get_mls_connection( array $input ) {
 }
 
 /**
- * Tool edit-mls-connection-credentials: test new credentials, save on success.
+ * Tool mls-change (action edit-mls-connection-credentials): test new credentials, save on success.
  *
  * @param array $input {
  *     @type int   $mls_id      The MLS Connection to change.
  *     @type array $credentials Credential values keyed by the names from
- *                              mls-credential-fields.
+ *                              mls-read (action mls-credential-fields).
  * }
  * @return array|WP_Error "saved", or the plugin's own reason (nothing saved).
  */
@@ -226,7 +226,7 @@ function mlsimport_mcp_edit_mls_connection_credentials( array $input ) {
 }
 
 /**
- * Tool test-mls-connection: test the saved credentials of one MLS Connection.
+ * Tool mls-change (action test-mls-connection): test the saved credentials of one MLS Connection.
  *
  * @param array $input {
  *     @type int $mls_id The MLS Connection to test.
@@ -243,7 +243,7 @@ function mlsimport_mcp_test_mls_connection( array $input ) {
 }
 
 /**
- * Tool reorder-mls-connections: set the priority order.
+ * Tool mls-change (action reorder-mls-connections): set the priority order.
  *
  * @param array $input {
  *     @type int[] $order Every MLS id of the site, highest priority first.

@@ -8,10 +8,10 @@
  * item can change while it keeps pointing at the same page.
  *
  * Public interface:
- *   mlsimport_mcp_menu_item_edit_tools()          the tools of this file
+ *   mlsimport_mcp_menu_item_edit_actions()          the tools of this file
  *   mlsimport_mcp_menu_item_require( $item_id )   the item and its menu id, or the refusal
  *   mlsimport_mcp_menu_item_args( $item )         the item's current fields, as wp_update_nav_menu_item() takes them
- *   mlsimport_mcp_update_menu_item( $input )      tool: update-menu-item
+ *   mlsimport_mcp_update_menu_item( $input )      tool: menus-change (action update-menu-item)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -26,20 +26,20 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_menu_item_edit_tools(): array {
+function mlsimport_mcp_menu_item_edit_actions(): array {
 	$item_id = array(
 		'type'        => 'integer',
-		'description' => 'The item_id, from list-menus.',
+		'description' => 'The item_id, from site-read (action list-menus).',
 	);
 	$menu_id = array(
 		'type'        => 'integer',
-		'description' => 'The menu_id, from list-menus. Needed for an item of a Navigation menu (type navigation), whose item_id is its number in that menu.',
+		'description' => 'The menu_id, from site-read (action list-menus). Needed for an item of a Navigation menu (type navigation), whose item_id is its number in that menu.',
 	);
 
 	return array(
 		'update-menu-item' => array(
 			'label'       => 'Change a menu item',
-			'description' => 'Changes one menu item from list-menus. Only the fields you name change: title, url (custom links only), parent (an item_id of the same menu, 0 = top level) and position (1 = first). A page, post or term item keeps pointing at the same page, post or term. For an item of a Navigation menu give menu_id too.',
+			'description' => 'Changes one menu item from site-read (action list-menus). Only the fields you name change: title, url (custom links only), parent (an item_id of the same menu, 0 = top level) and position (1 = first). A page, post or term item keeps pointing at the same page, post or term. For an item of a Navigation menu give menu_id too.',
 			'input'       => array(
 				'item_id'   => $item_id,
 				'menu_id'   => $menu_id,
@@ -90,7 +90,7 @@ function mlsimport_mcp_menu_item_edit_tools(): array {
 function mlsimport_mcp_menu_item_require( int $item_id ) {
 	$menus = $item_id > 0 && is_nav_menu_item( $item_id ) ? wp_get_object_terms( $item_id, 'nav_menu', array( 'fields' => 'ids' ) ) : array();
 	if ( empty( $menus ) || is_wp_error( $menus ) ) {
-		return new WP_Error( 'mlsimport_menu_item_unknown', __( 'There is no menu item with that item_id. Read the items with list-menus.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_menu_item_unknown', __( 'There is no menu item with that item_id. Read the items with site-read (action list-menus).', 'mlsimport' ) );
 	}
 	return array( wp_setup_nav_menu_item( get_post( $item_id ) ), (int) $menus[0] );
 }
@@ -121,14 +121,14 @@ function mlsimport_mcp_menu_item_args( $item ): array {
 }
 
 /**
- * Tool update-menu-item: change the named fields of one item.
+ * Tool menus-change (action update-menu-item): change the named fields of one item.
  *
  * Step by step:
  * 1. The item must exist; a url only on a custom link; a parent only from
  *    the same menu and never the item itself. A refusal changes nothing.
  * 2. Start from all current fields and override the named ones.
  * 3. Save, then move the item to its position when one is given.
- * 4. Answer with the item as list-menus shows it.
+ * 4. Answer with the item as site-read (action list-menus) shows it.
  *
  * @param array $input item_id, title, url, parent, position.
  * @return array|WP_Error The item, or the refusal.
@@ -184,7 +184,7 @@ function mlsimport_mcp_update_menu_item( array $input ) {
 }
 
 /**
- * Tool remove-menu-item: one item out of its menu.
+ * Tool site-delete (action remove-menu-item): one item out of its menu.
  *
  * Step by step:
  * 1. The item must exist.

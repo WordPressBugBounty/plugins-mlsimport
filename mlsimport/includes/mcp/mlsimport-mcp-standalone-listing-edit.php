@@ -5,9 +5,9 @@
  * These tools exist only when the site runs in standalone mode (theme 990).
  * Each function is the body of one AI tool, a thin wrapper around the code
  * the site already uses:
- *   - update-listing: Mlsimport_Property_Metabox::save_fields(), the write of
+ *   - listings-change (action update-listing): Mlsimport_Property_Metabox::save_fields(), the write of
  *     the property edit screen, then a re-index of that property.
- *   - set-featured: Mlsimport_Property_Featured_Admin::set_featured(), the
+ *   - listings-change (action set-featured): Mlsimport_Property_Featured_Admin::set_featured(), the
  *     write of the "Mark featured" bulk action.
  *   - reindex: Mlsimport_Standalone_Reindex (the same as `wp mlsimport reindex`).
  *
@@ -19,10 +19,10 @@
  * Searching and reading listings live in mlsimport-mcp-standalone-listings.php.
  *
  * Public interface:
- *   mlsimport_mcp_standalone_listing_edit_tools()    the tools of this file
+ *   mlsimport_mcp_standalone_listing_edit_actions()    the tools of this file
  *   mlsimport_mcp_catalog_overlay( $class, $id, $f ) saved values + the named changes
- *   mlsimport_mcp_update_listing( $input )           tool: update-listing
- *   mlsimport_mcp_set_featured( $input )             tool: set-featured
+ *   mlsimport_mcp_update_listing( $input )           tool: listings-change (action update-listing)
+ *   mlsimport_mcp_set_featured( $input )             tool: listings-change (action set-featured)
  *   mlsimport_mcp_reindex( $input )                  tool: reindex
  *
  * @package    Mlsimport
@@ -41,10 +41,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_standalone_listing_edit_tools(): array {
+function mlsimport_mcp_standalone_listing_edit_actions(): array {
 	$post_id = array(
 		'type'        => 'integer',
-		'description' => 'The WordPress post id of the property, from search-listings.',
+		'description' => 'The WordPress post id of the property, from listings-read (action search-listings).',
 	);
 	$fields  = array(
 		'type'                 => 'object',
@@ -55,7 +55,7 @@ function mlsimport_mcp_standalone_listing_edit_tools(): array {
 	return array(
 		'update-listing' => array(
 			'label'       => 'Change a listing',
-			'description' => 'Changes one property the way its edit screen does: its fields (the names get-listing returns under fields and imported_fields), its title, its text, its status, its categories and who gets its leads. Only what you name changes. A value changed here is overwritten by the next import of that listing when the MLS sends that field.',
+			'description' => 'Changes one property the way its edit screen does: its fields (the names listings-read (action get-listing) returns under fields and imported_fields), its title, its text, its status, its categories and who gets its leads. Only what you name changes. A value changed here is overwritten by the next import of that listing when the MLS sends that field.',
 			'input'       => array(
 				'post_id'    => $post_id,
 				'fields'     => $fields,
@@ -78,7 +78,7 @@ function mlsimport_mcp_standalone_listing_edit_tools(): array {
 				),
 				'lead_agent' => array(
 					'type'        => array( 'integer', 'string' ),
-					'description' => 'Who gets the leads of this property: an agent id from list-agents, or "feed" for the MLS feed\'s own listing agent.',
+					'description' => 'Who gets the leads of this property: an agent id from people-read (action list-agents), or "feed" for the MLS feed\'s own listing agent.',
 				),
 			),
 			'required'    => array( 'post_id' ),
@@ -136,7 +136,7 @@ function mlsimport_mcp_catalog_overlay( string $catalog, int $post_id, array $fi
 }
 
 /**
- * Tool update-listing: change one property as its edit screen does.
+ * Tool listings-change (action update-listing): change one property as its edit screen does.
  *
  * Step by step:
  * 1. The post must be a property.
@@ -149,11 +149,11 @@ function mlsimport_mcp_catalog_overlay( string $catalog, int $post_id, array $fi
  *    terms, and the re-index the screen does too.
  *
  * @param array $input post_id, fields, title, content, status, categories, lead_agent.
- * @return array|WP_Error The property as saved (see get-listing), or the refusal.
+ * @return array|WP_Error The property as saved (see listings-read (action get-listing)), or the refusal.
  */
 function mlsimport_mcp_update_listing( array $input ) {
 	$post_id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with search-listings.', 'mlsimport' ) );
+	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with listings-read (action search-listings).', 'mlsimport' ) );
 	if ( null !== $refusal ) {
 		return $refusal;
 	}
@@ -186,7 +186,7 @@ function mlsimport_mcp_update_listing( array $input ) {
 			return new WP_Error(
 				'mlsimport_agent_unknown',
 				/* translators: %s: the lead agent sent. */
-				sprintf( __( 'There is no published agent "%s". Use an agent id from list-agents, or "feed" for the MLS listing agent.', 'mlsimport' ), sanitize_text_field( $lead ) )
+				sprintf( __( 'There is no published agent "%s". Use an agent id from people-read (action list-agents), or "feed" for the MLS listing agent.', 'mlsimport' ), sanitize_text_field( $lead ) )
 			);
 		}
 	}
@@ -221,14 +221,14 @@ function mlsimport_mcp_update_listing( array $input ) {
 }
 
 /**
- * Tool set-featured: mark one property featured, or remove the mark.
+ * Tool listings-change (action set-featured): mark one property featured, or remove the mark.
  *
  * @param array $input post_id, featured.
  * @return array|WP_Error The new state, or the refusal.
  */
 function mlsimport_mcp_set_featured( array $input ) {
 	$post_id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with search-listings.', 'mlsimport' ) );
+	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with listings-read (action search-listings).', 'mlsimport' ) );
 	if ( null !== $refusal ) {
 		return $refusal;
 	}
@@ -257,7 +257,7 @@ function mlsimport_mcp_reindex( array $input ) {
 
 	// One property.
 	$post_id = (int) $input['post_id'];
-	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with search-listings.', 'mlsimport' ) );
+	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with listings-read (action search-listings).', 'mlsimport' ) );
 	if ( null !== $refusal ) {
 		return $refusal;
 	}

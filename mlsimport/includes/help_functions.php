@@ -13,10 +13,14 @@
  *
  * Loaded early in the bootstrap so these helpers are available to both admin and
  * public code paths.
+ * The reference schema suppresses agent-only extras, retaining PrivateRemarks'
+ * existing backend owner_notes mapping; selectable metadata excludes it separately.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
+
+require_once __DIR__ . '/mlsimport-agent-only-fields.php';
 
 
 /**
@@ -2726,8 +2730,9 @@ function mlsimport_hardocde_theme_schema(){
 			'name' => 'zoningdescription',
 		),
 	);
-	// Hand the completed map back to the caller.
-	return $theme_schema;
+	// Exclude private extras, preserving the existing backend-only remarks mapping.
+	$private_fields = array_diff( mlsimport_agent_only_fields(), array( 'PrivateRemarks' ) );
+	return array_diff_key( $theme_schema, array_flip( $private_fields ) );
 }
 
 

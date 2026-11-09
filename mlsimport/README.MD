@@ -3,8 +3,8 @@ Contributors: mlsimport
 Tags: idx, idx-plugin, mls, real-estate, wordpress-idx
 Requires at least: 5.2
 Tested up to: 7.1.1
-Requires PHP: 7.4
-Stable tag: 7.2.6
+Requires PHP: 8.0
+Stable tag: 7.2.7
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -178,6 +178,14 @@ In standalone (theme-agnostic) mode, the plugin renders its own search, cards, h
 See `docs/standalone-hooks-guide.md` for the detailed guide (a worked example for every hook), `docs/standalone-hooks.md` for the at-a-glance signature tables, `includes/standalone/mlsimport-hooks.php` for the canonical machine-readable list, and `docs/adr/0006-standalone-hook-conventions.md` for the naming/argument conventions. Themes override templates by copying them into a `mlsimport/` sub-directory (the WooCommerce pattern).
 
 == Changelog ==
+= 7.2.7 =
+* New: Standalone category archives show the category image as a hero background with its title, followed by the HTML description (or regular description) and listings.
+* Privacy: Private agent-only MLS fields are excluded from field selection, extra-field imports and standalone public details by default. Public agent contact fields remain available; existing third-party theme values are not deleted.
+* Changed: MLSImport now requires PHP 8.0 or higher. The setup wizard and the MLSImport screens tell you if your site needs a PHP update.
+* New: Monthly Market Report block, Elementor widget and shortcode with printable website reports. Logged-out visitors open a report with an email confirm link and are saved as Report Leads in wp-admin. Reports describe active inventory, not completed sales, and require the matching MLSImport backend update.
+* New: Configurable map pin color for featured listings.
+* New: Administrators and AI clients can create and edit client saved searches. New searches require email confirmation before alerts begin.
+
 = 7.2.6 =
 * REALTOR.ca (CREA DDF) import tasks import again. REALTOR.ca does not accept a status filter and lists Active listings only, so the task no longer sends one; a sold listing leaves the feed and the daily reconciliation removes it from your site. The Protected Statuses control is gone from REALTOR.ca tasks because it could only keep sold listings on the site.
 * An import task saved with no status selected now imports Active listings, matching what the task editor shows. Before, such a task reported the import as completed while importing nothing.

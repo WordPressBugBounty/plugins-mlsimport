@@ -4,9 +4,9 @@
  *
  * WHAT THIS FILE DOES
  * -------------------
- * Every tool that deletes something for good (remove-mls-connection,
- * delete-properties-by-term, clear-field-data, delete-task, delete-listing,
- * delete-page, delete-post, delete-menu, ...) takes two calls:
+ * Every tool that deletes something for good (mlsimport-delete (action remove-mls-connection),
+ * mlsimport-delete (action delete-properties-by-term), mlsimport-delete (action clear-field-data), mlsimport-delete (action delete-task), standalone-delete (action delete-listing),
+ * site-delete (action delete-page), site-delete (action delete-post), site-delete (action delete-menu), ...) takes two calls:
  *
  *   1. The first call (no confirmation code) deletes nothing. It answers with
  *      exactly what would be deleted and a one-time confirmation code that is

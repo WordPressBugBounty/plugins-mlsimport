@@ -4,13 +4,13 @@
  *
  * Each function here is the body of one AI tool. A tool is a thin wrapper
  * around what wp-admin already shows:
- *   - import-history reads mlsimport_activity_query()
+ *   - import-read (action import-history) reads mlsimport_activity_query()
  *     (includes/mlsimport-activity-query.php), the query the Import History
  *     table uses: one row per listing added, edited or deleted, last 30 days.
- *   - activity-summary reads mlsimport_get_activity_summary()
+ *   - import-read (action activity-summary) reads mlsimport_get_activity_summary()
  *     (includes/mlsimport-activity-log.php), the numbers of the wp-admin
  *     activity banner.
- *   - read-log reads one of the daily log files the plugin writes when
+ *   - import-read (action read-log) reads one of the daily log files the plugin writes when
  *     "system logs" are on. The file path comes from mlsimport_log_file_path()
  *     (mlsimport.php), the same function the log writer uses.
  *
@@ -18,10 +18,10 @@
  * AI Activity (wp-admin, Tools tab), not here.
  *
  * Public interface:
- *   mlsimport_mcp_history_tools()              the tools of this file
- *   mlsimport_mcp_import_history( $input )     tool: import-history
- *   mlsimport_mcp_activity_summary( $input )   tool: activity-summary
- *   mlsimport_mcp_read_log( $input )           tool: read-log
+ *   mlsimport_mcp_history_actions()              the tools of this file
+ *   mlsimport_mcp_import_history( $input )     tool: import-read (action import-history)
+ *   mlsimport_mcp_activity_summary( $input )   tool: import-read (action activity-summary)
+ *   mlsimport_mcp_read_log( $input )           tool: import-read (action read-log)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -39,7 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_history_tools(): array {
+function mlsimport_mcp_history_actions(): array {
 	$day = array(
 		'type'        => 'string',
 		'description' => 'A day as YYYY-MM-DD.',
@@ -50,7 +50,8 @@ function mlsimport_mcp_history_tools(): array {
 			'label'       => 'Import History',
 			'description' => 'Reads Import History: which listings were added, edited or deleted, by which import task, in the last 30 days. Newest first, 50 per page.',
 			'input'       => array(
-				'action'    => array(
+				// Not named action: a grouped tool picks its action with that input.
+				'history_action' => array(
 					'type' => 'string',
 					'enum' => mlsimport_activity_actions(),
 				),
@@ -89,7 +90,7 @@ function mlsimport_mcp_history_tools(): array {
 		),
 		'read-log'         => array(
 			'label'       => 'Read a log',
-			'description' => 'Reads the last lines of one of the plugin\'s daily logs: "import" (manual imports), "cron" (the hourly sync) or "delete" (deleted listings). Logs exist only for days on which "system logs" were on (get-tool-switches).',
+			'description' => 'Reads the last lines of one of the plugin\'s daily logs: "import" (manual imports), "cron" (the hourly sync) or "delete" (deleted listings). Logs exist only for days on which "system logs" were on (settings-read (action get-tool-switches)).',
 			'input'       => array(
 				'log'   => array(
 					'type' => 'string',
@@ -114,7 +115,7 @@ function mlsimport_mcp_history_tools(): array {
 }
 
 /**
- * Tool import-history: one page of Import History.
+ * Tool import-read (action import-history): one page of Import History.
  *
  * @param array $input action, task_id, search, date_from, date_to, page.
  * @return array The total, the page and the rows.
@@ -125,7 +126,7 @@ function mlsimport_mcp_import_history( array $input ): array {
 	// The Import History table's own query.
 	$result = mlsimport_activity_query(
 		array(
-			'action'    => isset( $input['action'] ) ? sanitize_key( (string) $input['action'] ) : '',
+			'action'    => isset( $input['history_action'] ) ? sanitize_key( (string) $input['history_action'] ) : '',
 			'task_id'   => isset( $input['task_id'] ) ? absint( $input['task_id'] ) : 0,
 			'search'    => isset( $input['search'] ) ? trim( sanitize_text_field( (string) $input['search'] ) ) : '',
 			'date_from' => (string) ( $input['date_from'] ?? '' ),
@@ -161,7 +162,7 @@ function mlsimport_mcp_import_history( array $input ): array {
 }
 
 /**
- * Tool activity-summary: listings added, edited and deleted in the last hours.
+ * Tool import-read (action activity-summary): listings added, edited and deleted in the last hours.
  *
  * @param array $input {
  *     @type int $hours The window in hours (default 24).
@@ -186,7 +187,7 @@ function mlsimport_mcp_activity_summary( array $input ): array {
 }
 
 /**
- * Tool read-log: the last lines of one daily log file.
+ * Tool import-read (action read-log): the last lines of one daily log file.
  *
  * Step by step:
  * 1. The log kind is one of three fixed words and the day must look like a

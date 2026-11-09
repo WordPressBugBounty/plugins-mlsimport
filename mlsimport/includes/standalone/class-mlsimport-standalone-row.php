@@ -55,6 +55,11 @@ class Mlsimport_Standalone_Row {
 		if ( null !== $bathrooms ) {
 			$row['bathrooms'] = $bathrooms;
 		}
+		// Floor size: LivingArea, else the next floor-area field that has a number (#236).
+		$living_area = Mlsimport_Standalone_Derive::derive_living_area( $fields );
+		if ( null !== $living_area ) {
+			$row['living_area'] = $living_area;
+		}
 		$lot_sqft = Mlsimport_Standalone_Derive::derive_lot_sqft( $fields );
 		if ( null !== $lot_sqft ) {
 			$row['lot_size'] = $lot_sqft;

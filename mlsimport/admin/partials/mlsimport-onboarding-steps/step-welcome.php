@@ -36,13 +36,14 @@ $post_max_size = ini_get('post_max_size');
 // required minimum, a boolean pass/fail status, and help text for failures.
 // Check requirements
 $requirements = array(
-    // PHP version must be at least 7.2.
+    // PHP version must meet the plugin's requirement, the same one its header declares.
     'php_version' => array(
         'name' => __('PHP Version', 'mlsimport'),
         'value' => $php_version,
-        'required' => '7.2',
-        'status' => version_compare($php_version, '7.2', '>='),
-        'help' => __('MLSImport requires PHP 7.2 or higher.', 'mlsimport'),
+        'required' => MLSIMPORT_REQUIRED_PHP,
+        'status' => version_compare($php_version, MLSIMPORT_REQUIRED_PHP, '>='),
+        /* translators: %s: required PHP version number. */
+        'help' => sprintf(__('MLSImport requires PHP %s or higher. Please ask your hosting company to update PHP.', 'mlsimport'), MLSIMPORT_REQUIRED_PHP),
     ),
     // Memory passes when the numeric part is >= 256 OR memory is unlimited (-1).
     'memory_limit' => array(

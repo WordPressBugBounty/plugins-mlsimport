@@ -238,6 +238,66 @@ class ResoBase {
 		return $this->direct_access_supported;
 	}
 
+	/** Report whether this provider can answer home comparison reports. */
+	public function supports_home_comparisons() {
+		return $this->supports_direct_access();
+	}
+
+	/**
+	 * Say how home comparison reports read this provider's feed.
+	 *
+	 * The shared report code reads only these answers, so a provider states what
+	 * its feed needs here instead of the report code asking which MLS it is:
+	 *   - type_field:   the saved list and record field that holds the property type.
+	 *   - whole_feed: true when the MLS can filter on none of the report's fields,
+	 *                 so the feed is downloaded and matched in PHP.
+	 *
+	 * @return array{type_field:string,whole_feed:bool}
+	 */
+	public function home_comparison_rules() {
+		return array(
+			'type_field' => 'PropertySubType',
+			'whole_feed' => false,
+		);
+	}
+
+	/**
+	 * Build the listings query for a home comparison report.
+	 *
+	 * A provider can answer reports without having Live MLS mode: the comparison
+	 * needs only a few filters, not every search field. So this reaches the shared
+	 * encoder directly when Direct MLS is off, leaving build_direct_query()'s guard
+	 * in place for Live mode.
+	 *
+	 * @param array $params Standalone filter and paging values.
+	 * @param array $config Per-MLS URLs, expand value, and field_corellation map.
+	 * @return string Query beginning with `?`.
+	 */
+	public function home_comparison_query( array $params, array $config ) {
+		return $this->supports_direct_access()
+			? $this->build_direct_query( $params, $config )
+			: mlsimport_live_build_query_odata( $params, $config, $this->direct_query_rules() );
+	}
+
+	/**
+	 * Build the login plan for a home comparison report.
+	 *
+	 * Same reason as home_comparison_query(): direct_auth_plan() keeps refusing Live
+	 * mode on a provider without Direct MLS, while reports can still log in.
+	 *
+	 * @param array $saved_options Saved plugin credential options.
+	 * @param array $config        Per-MLS config, including provider token URL.
+	 * @return array Authentication plan or stable failure result.
+	 */
+	public function home_comparison_auth_plan( array $saved_options, array $config ) {
+		if ( ! $this->supports_home_comparisons() ) {
+			$result         = $this->direct_unsupported_result();
+			$result['mode'] = null;
+			return $result;
+		}
+		return $this->build_auth_plan( $saved_options, $config );
+	}
+
 	/**
 	 * Build this provider's Direct MLS query through the shared OData encoder.
 	 *
@@ -304,6 +364,17 @@ class ResoBase {
 			return $result;
 		}
 
+		return $this->build_auth_plan( $saved_options, $config );
+	}
+
+	/**
+	 * Build the login plan from saved credentials, whoever asked for it.
+	 *
+	 * @param array $saved_options Saved plugin credential options.
+	 * @param array $config        Per-MLS config, including provider token URL.
+	 * @return array Authentication plan or stable failure result.
+	 */
+	private function build_auth_plan( array $saved_options, array $config ) {
 		$missing = array();
 		foreach ( $this->credential_fields() as $field ) {
 			if ( ! isset( $saved_options[ $field ] ) || '' === trim( (string) $saved_options[ $field ] ) ) {

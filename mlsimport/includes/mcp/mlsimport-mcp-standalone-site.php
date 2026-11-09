@@ -6,28 +6,28 @@
  * These tools exist only when the site runs in standalone mode (theme 990).
  * Each function is the body of one AI tool, a thin wrapper around the code
  * the site already uses:
- *   - get-design-settings / update-design-settings: the standalone design
+ *   - design-read (action get-design-settings) / design-change (action update-design-settings): the standalone design
  *     settings. The list of settings comes from mlsimport_standalone_settings_schema()
  *     (built from the one field registry), so a new setting appears here by
  *     itself, as it does on the settings page and in the Customizer. Saving
  *     goes through the option's registered sanitizer,
  *     mlsimport_sanitize_standalone_options().
- *   - list-page-blocks: mlsimport_get_page_blocks() and
+ *   - design-read (action list-page-blocks): mlsimport_get_page_blocks() and
  *     mlsimport_get_property_sections(), with the shortcode of each, so the
  *     AI can build pages.
- *   - term-settings / update-term-settings: the image and the HTML text of a
+ *   - design-read (action term-settings) / design-change (action update-term-settings): the image, standard description and HTML text of a
  *     category term, stored by Mlsimport_Term_Meta::save_values().
  *
  * A design setting that looks like a key or token (for example the map
  * service key) is never returned: it is reported as "set" or "not set".
  *
  * Public interface:
- *   mlsimport_mcp_standalone_site_tools()            the tools of this file
- *   mlsimport_mcp_get_design_settings()              tool: get-design-settings
- *   mlsimport_mcp_update_design_settings( $input )   tool: update-design-settings
- *   mlsimport_mcp_list_page_blocks()                 tool: list-page-blocks
- *   mlsimport_mcp_term_settings( $input )            tool: term-settings
- *   mlsimport_mcp_update_term_settings( $input )     tool: update-term-settings
+ *   mlsimport_mcp_standalone_site_actions()            the tools of this file
+ *   mlsimport_mcp_get_design_settings()              tool: design-read (action get-design-settings)
+ *   mlsimport_mcp_update_design_settings( $input )   tool: design-change (action update-design-settings)
+ *   mlsimport_mcp_list_page_blocks()                 tool: design-read (action list-page-blocks)
+ *   mlsimport_mcp_term_settings( $input )            tool: design-read (action term-settings)
+ *   mlsimport_mcp_update_term_settings( $input )     tool: design-change (action update-term-settings)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -45,15 +45,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_standalone_site_tools(): array {
+function mlsimport_mcp_standalone_site_actions(): array {
 	$term = array(
 		'taxonomy' => array(
 			'type'        => 'string',
-			'description' => 'The taxonomy slug, for example mlsimport_city. list-delete-terms lists them.',
+			'description' => 'The taxonomy slug, for example mlsimport_city. settings-read (action list-delete-terms) lists them.',
 		),
 		'term'     => array(
 			'type'        => 'string',
-			'description' => 'The term slug, from list-delete-terms.',
+			'description' => 'The term slug, from settings-read (action list-delete-terms).',
 		),
 	);
 
@@ -68,7 +68,7 @@ function mlsimport_mcp_standalone_site_tools(): array {
 		),
 		'update-design-settings' => array(
 			'label'       => 'Change the design settings',
-			'description' => 'Changes standalone design settings. Only the settings you name are changed; names and allowed values come from get-design-settings. A value that is not allowed falls back to the default of that setting.',
+			'description' => 'Changes standalone design settings. Only the settings you name are changed; names and allowed values come from design-read (action get-design-settings). A value that is not allowed falls back to the default of that setting. When the answer has follow_up, report the change and then ask the owner that question.',
 			'input'       => array(
 				'settings' => array(
 					'type'                 => 'object',
@@ -82,7 +82,7 @@ function mlsimport_mcp_standalone_site_tools(): array {
 		),
 		'list-page-blocks'       => array(
 			'label'       => 'Page blocks and property sections',
-			'description' => 'Reads the page blocks (search form, results, sliders, category tiles ...) and the single-property sections, each with its options and the shortcode to paste into a page. To build a page from page blocks, use create-page with the block slugs and option names read here; to add them to a page that exists, use add-page-blocks; to see, change or remove the blocks a page has, use page-blocks, update-page-block and remove-page-block.',
+			'description' => 'Reads the page blocks (search form, results, sliders, category tiles ...) and the single-property sections, each with its options and the shortcode to paste into a page. To build a page from page blocks, use design-change (action create-page) with the block slugs and option names read here; to add them to a page that exists, use design-change (action add-page-blocks); to see, change or remove the blocks a page has, use design-read (action page-blocks), design-change (action update-page-block) and standalone-delete (action remove-page-block).',
 			'input'       => array(),
 			'required'    => array(),
 			'callback'    => 'mlsimport_mcp_list_page_blocks',
@@ -90,7 +90,7 @@ function mlsimport_mcp_standalone_site_tools(): array {
 		),
 		'term-settings'          => array(
 			'label'       => 'Settings of a category term',
-			'description' => 'Reads the image and the HTML text of one category term (a city, a property type ...), shown on that term\'s page and on category tiles.',
+			'description' => 'Reads the image, standard description and HTML text of one category term (a city, a property type ...), shown on that term\'s page and on category tiles.',
 			'input'       => $term,
 			'required'    => array( 'taxonomy', 'term' ),
 			'callback'    => 'mlsimport_mcp_term_settings',
@@ -98,10 +98,11 @@ function mlsimport_mcp_standalone_site_tools(): array {
 		),
 		'update-term-settings'   => array(
 			'label'       => 'Change the settings of a category term',
-			'description' => 'Changes the image and/or the HTML text of one category term. image_id is the id of an image in the Media Library; 0 removes the image. A part you do not name keeps its value.',
+			'description' => 'Changes the image, standard description and/or HTML text of one category term. image_id is the id of an image in the Media Library; 0 removes the image. A part you do not name keeps its value.',
 			'input'       => $term + array(
 				'image_id' => array( 'type' => 'integer' ),
 				'html'     => array( 'type' => 'string' ),
+				'description' => array( 'type' => 'string', 'description' => 'Standard term description, used on the archive when HTML text is empty. Empty string clears it; omitted keeps it.' ),
 			),
 			'required'    => array( 'taxonomy', 'term' ),
 			'callback'    => 'mlsimport_mcp_update_term_settings',
@@ -111,7 +112,7 @@ function mlsimport_mcp_standalone_site_tools(): array {
 }
 
 /**
- * Tool get-design-settings: every design setting with its current value.
+ * Tool design-read (action get-design-settings): every design setting with its current value.
  *
  * @return array The settings, grouped in sections.
  */
@@ -145,7 +146,7 @@ function mlsimport_mcp_get_design_settings(): array {
 }
 
 /**
- * Tool update-design-settings: change the named design settings.
+ * Tool design-change (action update-design-settings): change the named design settings.
  *
  * @param array $input {
  *     @type array $settings Setting name => new value.
@@ -162,9 +163,9 @@ function mlsimport_mcp_update_design_settings( array $input ) {
 		return new WP_Error(
 			'mlsimport_setting_unknown',
 			empty( $changes )
-				? __( 'Name at least one setting to change. See the settings with get-design-settings.', 'mlsimport' )
+				? __( 'Name at least one setting to change. See the settings with design-read (action get-design-settings).', 'mlsimport' )
 				/* translators: %s: the unknown setting names. */
-				: sprintf( __( 'These are not design settings: %s. See the settings with get-design-settings.', 'mlsimport' ), implode( ', ', array_map( 'sanitize_text_field', $unknown ) ) )
+				: sprintf( __( 'These are not design settings: %s. See the settings with design-read (action get-design-settings).', 'mlsimport' ), implode( ', ', array_map( 'sanitize_text_field', $unknown ) ) )
 		);
 	}
 
@@ -182,11 +183,18 @@ function mlsimport_mcp_update_design_settings( array $input ) {
 	// (mlsimport_sanitize_standalone_options()), as the settings page's save does.
 	update_option( MLSIMPORT_STANDALONE_OPTION, $saved );
 
-	return mlsimport_mcp_get_design_settings();
+	// Step 4: the settings as saved, plus the question the AI asks the owner
+	// next about the other options of the same section (when there are any).
+	$answer    = mlsimport_mcp_get_design_settings();
+	$follow_up = mlsimport_mcp_design_follow_up( array_map( 'strval', array_keys( $changes ) ) );
+	if ( '' !== $follow_up ) {
+		$answer['follow_up'] = $follow_up;
+	}
+	return $answer;
 }
 
 /**
- * Tool list-page-blocks: the page blocks and property sections with shortcodes.
+ * Tool design-read (action list-page-blocks): the page blocks and property sections with shortcodes.
  *
  * @return array blocks and property_sections; each with label, shortcode, options.
  */
@@ -213,7 +221,7 @@ function mlsimport_mcp_list_page_blocks(): array {
 	return array(
 		'blocks'            => $rows( mlsimport_get_page_blocks(), 'mlsimport_' ),
 		'property_sections' => $rows( mlsimport_get_property_sections(), 'mlsimport_property_' ),
-		'note'              => __( 'An option is written inside the shortcode, for example [mlsimport_results limit="12"]. create-page builds a Gutenberg or Elementor page from the page blocks, add-page-blocks appends them to an existing page (not the property sections, which belong to the single-property template). A multiselect option with a taxonomy (the city, property type ... pickers of the Categories blocks) takes a list of term names, slugs or ids; list-delete-terms names the terms of a taxonomy.', 'mlsimport' ),
+		'note'              => __( 'An option is written inside the shortcode, for example [mlsimport_results limit="12"]. design-change (action create-page) builds a Gutenberg or Elementor page from the page blocks, design-change (action add-page-blocks) appends them to an existing page (not the property sections, which belong to the single-property template). A multiselect option with a taxonomy (the city, property type ... pickers of the Categories blocks) takes a list of term names, slugs or ids; settings-read (action list-delete-terms) names the terms of a taxonomy.', 'mlsimport' ),
 	);
 }
 
@@ -229,13 +237,13 @@ function mlsimport_mcp_plugin_term( array $input ) {
 		? get_term_by( 'slug', sanitize_title( (string) ( $input['term'] ?? '' ) ), $taxonomy )
 		: false;
 	if ( ! $term ) {
-		return new WP_Error( 'mlsimport_term_unknown', __( 'That taxonomy or term does not exist. See them with list-delete-terms.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_term_unknown', __( 'That taxonomy or term does not exist. See them with settings-read (action list-delete-terms).', 'mlsimport' ) );
 	}
 	return $term;
 }
 
 /**
- * Tool term-settings: the image and HTML text of one category term.
+ * Tool design-read (action term-settings): the image, standard description and HTML text of one category term.
  *
  * @param array $input taxonomy, term.
  * @return array|WP_Error The term's settings, or the refusal.
@@ -251,6 +259,7 @@ function mlsimport_mcp_term_settings( array $input ) {
 		'taxonomy'  => $term->taxonomy,
 		'term'      => $term->slug,
 		'name'      => $term->name,
+		'description' => $term->description,
 		'image_id'  => $image_id,
 		'image_url' => $image_id > 0 ? (string) wp_get_attachment_url( $image_id ) : '',
 		'html'      => (string) get_term_meta( $term->term_id, Mlsimport_Term_Meta::HTML_KEY, true ),
@@ -258,9 +267,9 @@ function mlsimport_mcp_term_settings( array $input ) {
 }
 
 /**
- * Tool update-term-settings: change the image and/or HTML text of one term.
+ * Tool design-change (action update-term-settings): change the image, standard description and/or HTML text of one term.
  *
- * @param array $input taxonomy, term, image_id, html.
+ * @param array $input taxonomy, term, image_id, html, description.
  * @return array|WP_Error The term's settings as saved, or the refusal.
  */
 function mlsimport_mcp_update_term_settings( array $input ) {
@@ -277,7 +286,16 @@ function mlsimport_mcp_update_term_settings( array $input ) {
 		return new WP_Error( 'mlsimport_image_unknown', __( 'That image_id is not an image in the Media Library.', 'mlsimport' ) );
 	}
 
-	// Step 2: the term screens' own write. A part that was not named keeps
+	// Step 2: save the standard description through WordPress, just as the
+	// term editor does. Omission preserves it; an empty string clears it.
+	if ( array_key_exists( 'description', $input ) ) {
+		$result = wp_update_term( $term->term_id, $term->taxonomy, array( 'description' => (string) $input['description'] ) );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+	}
+
+	// Step 3: the term screens' own write. A part that was not named keeps
 	// its value: the image is sent back as it is, the HTML as null.
 	Mlsimport_Term_Meta::save_values( (int) $term->term_id, $image_id, isset( $input['html'] ) ? (string) $input['html'] : null );
 

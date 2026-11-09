@@ -5,18 +5,18 @@
  * Each function here is the body of one AI tool. A tool is a thin wrapper
  * around the plain functions the Tools tab itself uses
  * (includes/mlsimport-admin-tools.php, includes/mlsimport-settings-transfer.php):
- *   - export-settings   -> mlsimport_export_settings_payload()
- *   - import-settings   -> mlsimport_import_settings_json()
- *   - get-tool-switches -> mlsimport_tools_switches()
- *   - set-tool-switches -> mlsimport_tools_save_switches()
- *   - clear-cache       -> mlsimport_tools_clear_cache()
- *   - list-delete-terms -> mlsimport_get_custom_post_type_taxonomies() and
+ *   - settings-read (action export-settings)   -> mlsimport_export_settings_payload()
+ *   - mlsimport-delete (action import-settings)   -> mlsimport_import_settings_json()
+ *   - settings-read (action get-tool-switches) -> mlsimport_tools_switches()
+ *   - settings-change (action set-tool-switches) -> mlsimport_tools_save_switches()
+ *   - settings-change (action clear-cache)       -> mlsimport_tools_clear_cache()
+ *   - settings-read (action list-delete-terms) -> mlsimport_get_custom_post_type_taxonomies() and
  *                          mlsimport_tools_taxonomy_terms()
  *
  * The exported settings hold the field mapping and sync settings; they hold
  * no login, password or MLS credential.
  *
- * import-settings overwrites the field mapping of every connection the
+ * mlsimport-delete (action import-settings) overwrites the field mapping of every connection the
  * document names, so it needs two calls like the destructive tools
  * (mlsimport-mcp-confirm.php): the first call imports nothing and answers
  * with what would be replaced and a confirmation code.
@@ -26,14 +26,14 @@
  * The site environment and the setup wizard live in mlsimport-mcp-site.php.
  *
  * Public interface:
- *   mlsimport_mcp_tools_tab_tools()              the tools of this file
- *   mlsimport_mcp_export_settings()              tool: export-settings
+ *   mlsimport_mcp_tools_tab_actions()              the tools of this file
+ *   mlsimport_mcp_export_settings()              tool: settings-read (action export-settings)
  *   mlsimport_mcp_import_settings_preview( $s )  what a document would replace
- *   mlsimport_mcp_import_settings( $input )      tool: import-settings
- *   mlsimport_mcp_get_tool_switches()            tool: get-tool-switches
- *   mlsimport_mcp_set_tool_switches( $input )    tool: set-tool-switches
- *   mlsimport_mcp_clear_cache()                  tool: clear-cache
- *   mlsimport_mcp_list_delete_terms( $input )    tool: list-delete-terms
+ *   mlsimport_mcp_import_settings( $input )      tool: mlsimport-delete (action import-settings)
+ *   mlsimport_mcp_get_tool_switches()            tool: settings-read (action get-tool-switches)
+ *   mlsimport_mcp_set_tool_switches( $input )    tool: settings-change (action set-tool-switches)
+ *   mlsimport_mcp_clear_cache()                  tool: settings-change (action clear-cache)
+ *   mlsimport_mcp_list_delete_terms( $input )    tool: settings-read (action list-delete-terms)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -51,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_tools_tab_tools(): array {
+function mlsimport_mcp_tools_tab_actions(): array {
 	$boolean = array( 'type' => 'boolean' );
 	$read    = static function ( string $label, string $description, string $callback ): array {
 		return array(
@@ -65,14 +65,14 @@ function mlsimport_mcp_tools_tab_tools(): array {
 	};
 
 	return array(
-		'export-settings'   => $read( 'Export the plugin settings', 'Reads the field mapping and sync settings of every MLS Connection as one settings document, the same one the Tools tab exports. It holds no login or credential. Give it to import-settings on another site.', 'mlsimport_mcp_export_settings' ),
+		'export-settings'   => $read( 'Export the plugin settings', 'Reads the field mapping and sync settings of every MLS Connection as one settings document, the same one the Tools tab exports. It holds no login or credential. Give it to mlsimport-delete (action import-settings) on another site.', 'mlsimport_mcp_export_settings' ),
 		'import-settings'   => array(
 			'label'       => 'Import plugin settings',
-			'description' => 'Restores the field mapping and sync settings from a settings document made by export-settings. It replaces the current field mapping and sync settings of the MLS Connections named in the document. Needs two calls: the first call imports nothing and returns what would be replaced and a confirmation_code; tell the client, and only after they confirm call again with the same document and that code.',
+			'description' => 'Restores the field mapping and sync settings from a settings document made by settings-read (action export-settings). It replaces the current field mapping and sync settings of the MLS Connections named in the document. Needs two calls: the first call imports nothing and returns what would be replaced and a confirmation_code; tell the client, and only after they confirm call again with the same document and that code.',
 			'input'       => array(
 				'settings'          => array(
 					'type'        => 'object',
-					'description' => 'The settings document, exactly as export-settings returned it.',
+					'description' => 'The settings document, exactly as settings-read (action export-settings) returned it.',
 				),
 				'confirmation_code' => array(
 					'type'        => 'string',
@@ -87,7 +87,7 @@ function mlsimport_mcp_tools_tab_tools(): array {
 		'get-tool-switches' => $read( 'Tools tab switches', 'Reads the Tools tab switches: system logs on or off, property history on or off, and the theme the plugin works with.', 'mlsimport_mcp_get_tool_switches' ),
 		'set-tool-switches' => array(
 			'label'       => 'Change the Tools tab switches',
-			'description' => 'Changes the Tools tab switches. Only the switches you name are changed. System logs should be on only while looking for a problem. theme_id is the theme the plugin stores listings for (see site-environment for the list); change it only when the client says the detected theme is wrong, because listings already imported stay in the old theme\'s format.',
+			'description' => 'Changes the Tools tab switches. Only the switches you name are changed. System logs should be on only while looking for a problem. theme_id is the theme the plugin stores listings for (see mls-read (action site-environment) for the list); change it only when the client says the detected theme is wrong, because listings already imported stay in the old theme\'s format.',
 			'input'       => array(
 				'system_logs'      => $boolean,
 				'property_history' => $boolean,
@@ -107,7 +107,7 @@ function mlsimport_mcp_tools_tab_tools(): array {
 		),
 		'list-delete-terms' => array(
 			'label'       => 'Categories that properties can be deleted by',
-			'description' => 'Reads the taxonomies of the properties (city, county, status, type ...) and, when one taxonomy is named, its terms with id, slug, name and how many properties each has. Use the taxonomy and term slugs with delete-properties-by-term; the ids or names fill the term pickers of the Categories page blocks (mlsimport_city, mlsimport_property_type ...).',
+			'description' => 'Reads the taxonomies of the properties (city, county, status, type ...) and, when one taxonomy is named, its terms with id, slug, name and how many properties each has. Use the taxonomy and term slugs with mlsimport-delete (action delete-properties-by-term); the ids or names fill the term pickers of the Categories page blocks (mlsimport_city, mlsimport_property_type ...).',
 			'input'       => array(
 				'taxonomy' => array(
 					'type'        => 'string',
@@ -122,7 +122,7 @@ function mlsimport_mcp_tools_tab_tools(): array {
 }
 
 /**
- * Tool export-settings: the Tools tab's settings document.
+ * Tool settings-read (action export-settings): the Tools tab's settings document.
  *
  * @return array The settings document.
  */
@@ -162,7 +162,7 @@ function mlsimport_mcp_import_settings_preview( array $settings ): string {
 }
 
 /**
- * Tool import-settings: restore a settings document (two calls).
+ * Tool mlsimport-delete (action import-settings): restore a settings document (two calls).
  *
  * Step by step:
  * 1. The document must be a non-empty object, as the Tools tab's own
@@ -172,7 +172,7 @@ function mlsimport_mcp_import_settings_preview( array $settings ): string {
  * 3. Confirmed: the Tools tab's own importer.
  *
  * @param array $input {
- *     @type array  $settings          The document export-settings returned.
+ *     @type array  $settings          The document settings-read (action export-settings) returned.
  *     @type string $confirmation_code The code the first call returned.
  * }
  * @return array|WP_Error The preview, "imported", or the refusal.
@@ -210,7 +210,7 @@ function mlsimport_mcp_import_settings( array $input ) {
 }
 
 /**
- * Tool get-tool-switches: the Tools tab switches.
+ * Tool settings-read (action get-tool-switches): the Tools tab switches.
  *
  * @return array system_logs, property_history, theme_id, theme_name.
  */
@@ -225,7 +225,7 @@ function mlsimport_mcp_get_tool_switches(): array {
 }
 
 /**
- * Tool set-tool-switches: change the Tools tab switches that are named.
+ * Tool settings-change (action set-tool-switches): change the Tools tab switches that are named.
  *
  * @param array $input system_logs, property_history, theme_id.
  * @return array|WP_Error The switches as saved, or the refusal.
@@ -241,7 +241,7 @@ function mlsimport_mcp_set_tool_switches( array $input ) {
 	if ( isset( $input['theme_id'] ) ) {
 		// Only a theme the plugin supports (the Tools tab's own dropdown list).
 		if ( ! isset( MLSIMPORT_THEME[ (int) $input['theme_id'] ] ) ) {
-			return new WP_Error( 'mlsimport_theme_unknown', __( 'That theme id is not supported. See the list with site-environment.', 'mlsimport' ) );
+			return new WP_Error( 'mlsimport_theme_unknown', __( 'That theme id is not supported. See the list with mls-read (action site-environment).', 'mlsimport' ) );
 		}
 		$switches['theme'] = (int) $input['theme_id'];
 	}
@@ -252,7 +252,7 @@ function mlsimport_mcp_set_tool_switches( array $input ) {
 }
 
 /**
- * Tool clear-cache: the Tools tab's "Clear Plugin Cached Data" button.
+ * Tool settings-change (action clear-cache): the Tools tab's "Clear Plugin Cached Data" button.
  *
  * @return array "cleared".
  */
@@ -262,7 +262,7 @@ function mlsimport_mcp_clear_cache(): array {
 }
 
 /**
- * Tool list-delete-terms: the property taxonomies, or the terms of one.
+ * Tool settings-read (action list-delete-terms): the property taxonomies, or the terms of one.
  *
  * @param array $input {
  *     @type string $taxonomy A taxonomy slug; leave out to list the taxonomies.
@@ -280,7 +280,7 @@ function mlsimport_mcp_list_delete_terms( array $input ) {
 	}
 
 	if ( ! isset( $taxonomies[ $taxonomy ] ) ) {
-		return new WP_Error( 'mlsimport_taxonomy_unknown', __( 'That is not a taxonomy of the properties. Call list-delete-terms without a taxonomy to see them.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_taxonomy_unknown', __( 'That is not a taxonomy of the properties. Call settings-read (action list-delete-terms) without a taxonomy to see them.', 'mlsimport' ) );
 	}
 	return array(
 		'taxonomy' => $taxonomy,

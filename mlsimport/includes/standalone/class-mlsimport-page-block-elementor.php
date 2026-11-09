@@ -100,6 +100,8 @@ class Mlsimport_Page_Block_Elementor {
 		}
 		require_once __DIR__ . '/elementor/class-mlsimport-elementor-page-block-widget.php';
 		require_once __DIR__ . '/elementor/class-mlsimport-elementor-blog-posts-widget.php';
+		require_once __DIR__ . '/elementor/class-mlsimport-elementor-home-comparison-widget.php';
+		require_once dirname( __DIR__ ) . '/market-report/report-elementor.php';
 		// Guard against an unexpected manager shape before calling register().
 		if ( ! is_object( $widgets_manager ) || ! method_exists( $widgets_manager, 'register' ) ) {
 			return;

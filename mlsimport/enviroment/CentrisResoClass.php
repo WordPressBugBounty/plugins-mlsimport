@@ -55,6 +55,32 @@ class CentrisResoClass extends ResoBase {
 	 */
 	protected $direct_access_supported = false;
 
+	/** @var bool Centris issues a long-lived token, sent unchanged. */
+	protected $direct_uses_stored_token = true;
+
+	/**
+	 * Centris answers home comparison reports without Live MLS mode: the report
+	 * filters on neither of the two fields that hold Live mode back.
+	 *
+	 * @return bool
+	 */
+	public function supports_home_comparisons() {
+		return true;
+	}
+
+	/**
+	 * Say how home comparison reports read Centris.
+	 *
+	 * Whole feed: Centris returns coordinates, postal code, bedrooms and type but
+	 * refuses all of them in $filter as "not indexed". Its feeds are one office's
+	 * own listings, so downloading the feed and matching in PHP is cheap.
+	 *
+	 * @return array See ResoBase::home_comparison_rules().
+	 */
+	public function home_comparison_rules() {
+		return array( 'whole_feed' => true ) + parent::home_comparison_rules();
+	}
+
 	/**
 	 * Widen the saved sync marker to a full OData DateTimeOffset literal.
 	 *

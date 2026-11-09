@@ -553,6 +553,19 @@ class Mlsimport_Admin {
 	}
 
 	/**
+	 * Render the AI Assistant page: the on/off switch, the address, Connected AI
+	 * apps and AI Activity. The card itself lives in includes/mcp/mlsimport-mcp-admin.php.
+	 *
+	 * @return void
+	 */
+	public function display_ai_assistant_page() {
+		echo '<div class="wrap">';
+		echo '<h1>' . esc_html__( 'MLS Import AI Assistant', 'mlsimport' ) . '</h1>';
+		mlsimport_mcp_render_tools_card();
+		echo '</div>';
+	}
+
+	/**
 	 * Render the Standalone Design page — just the React mount point. All
 	 * fields, save and validation live in the app (admin/settings-app/) and the
 	 * settings REST endpoint.
@@ -1104,12 +1117,12 @@ class Mlsimport_Admin {
 		}
 		?>
 		
-		<h2 style="font-weight:bold;padding-left:0px;">Mls Import History</h2>
+		<h2 style="font-weight:bold;padding-left:0px;"><?php esc_html_e( 'Mls Import History', 'mlsimport' ); ?></h2>
 		<?php
 		// Property change history (only populated when history logging is enabled).
 		$meta = get_post_meta( $post->ID, 'mlsimport_property_history', true );
 		if ( '' === trim( $meta )  ) { ?>
-			<strong>Property history is blank - you can enable it in Settings/ Tools page </strong>
+			<strong><?php esc_html_e( 'Property history is blank - you can enable it in Settings/ Tools page', 'mlsimport' ); ?></strong>
 		<?php
 		} else {
 			print wp_kses_post($meta);

@@ -18,6 +18,11 @@
  *   - Actions: most-relevant subject first; never expected to return.
  *   - Dynamic hooks use the sanitized slug, e.g. `mlsimport_section_{$slug}_html`.
  *   - Hooks are a public API: renames require a *_deprecated shim.
+ *   - filter mlsimport_term_archive_header ( string $html, WP_Term $term ):
+ *     standalone term hero and description, before the existing listings grid.
+ *   - filter mlsimport_agent_only_fields ( array $fields ): shared private RESO
+ *     field policy for selection, import and standalone display. An override
+ *     requires the extension to supply its own private agent authentication.
  *   - SQL-affecting filters expose structured params/results as the primary path;
  *     `mlsimport_listings_query_where` and `mlsimport_listings_order` are advanced
  *     hooks, re-validated for placeholder safety after the filter runs.
@@ -174,6 +179,12 @@
  *   filter mlsimport_taxonomies              ( array  $list )
  *   filter mlsimport_taxonomy_args           ( array  $args, string $taxonomy )
  *   action mlsimport_registered_cpts         ( )
+ *
+ * HOME COMPARISON REPORTS (includes/home-comparison/)
+ *   filter mlsimport_home_comparison_report ( array $report, array $subject, int $mls_id )
+ *   action mlsimport_home_comparison_sent ( bool $homeowner_sent, bool $agent_sent, array $subject, array|WP_Error $report )
+ *   Existing mlsimport_property_lead_validation, mlsimport_property_lead_submitted
+ *   and mlsimport_property_lead_recipient hooks also apply to this form.
  *
  * @package Mlsimport
  */

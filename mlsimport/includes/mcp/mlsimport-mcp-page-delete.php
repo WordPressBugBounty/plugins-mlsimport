@@ -2,7 +2,7 @@
 /**
  * AI tools (MCP): delete a page.
  *
- * Like every tool that deletes, delete-page needs two calls, enforced by the
+ * Like every tool that deletes, site-delete (action delete-page) needs two calls, enforced by the
  * plugin (mlsimport-mcp-confirm.php): the first call deletes nothing and
  * answers with the page's title and whether it goes to the trash or is
  * deleted for good, plus a one-time confirmation code; the second call, with
@@ -14,8 +14,8 @@
  * (Settings -> Reading) are never deleted: the site would lose its front.
  *
  * Public interface:
- *   mlsimport_mcp_page_delete_tools()      the tools of this file
- *   mlsimport_mcp_delete_page( $input )    tool: delete-page
+ *   mlsimport_mcp_page_delete_actions()      the tools of this file
+ *   mlsimport_mcp_delete_page( $input )    tool: site-delete (action delete-page)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -30,15 +30,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_page_delete_tools(): array {
+function mlsimport_mcp_page_delete_actions(): array {
 	return array(
 		'delete-page' => array(
 			'label'       => 'Delete a page',
-			'description' => 'Moves one page from list-pages to the trash, or with permanently = true deletes it for good. The homepage and the posts page are refused. Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.',
+			'description' => 'Moves one page from site-read (action list-pages) to the trash, or with permanently = true deletes it for good. The homepage and the posts page are refused. Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.',
 			'input'       => array(
 				'page_id'           => array(
 					'type'        => 'integer',
-					'description' => 'The page id, from list-pages.',
+					'description' => 'The page id, from site-read (action list-pages).',
 				),
 				'permanently'       => array(
 					'type'        => 'boolean',
@@ -58,7 +58,7 @@ function mlsimport_mcp_page_delete_tools(): array {
 }
 
 /**
- * Tool delete-page: one page to the trash or deleted for good (two calls).
+ * Tool site-delete (action delete-page): one page to the trash or deleted for good (two calls).
  *
  * Step by step:
  * 1. The page must exist and must not be the homepage or the posts page.
@@ -82,7 +82,7 @@ function mlsimport_mcp_delete_page( array $input ) {
 			'mlsimport_page_in_use',
 			sprintf(
 				/* translators: 1: page title, 2: homepage or posts page. */
-				__( 'The page "%1$s" is the %2$s (Settings -> Reading) and cannot be deleted. Choose another with set-front-page first.', 'mlsimport' ),
+				__( 'The page "%1$s" is the %2$s (Settings -> Reading) and cannot be deleted. Choose another with content-change (action set-front-page) first.', 'mlsimport' ),
 				$page->post_title,
 				$summary['is_front_page'] ? __( 'homepage', 'mlsimport' ) : __( 'posts page', 'mlsimport' )
 			)

@@ -27,6 +27,9 @@ require_once __DIR__ . '/page-blocks.php';
 require_once __DIR__ . '/page-blocks-categories.php';
 require_once __DIR__ . '/page-blocks-agents.php';
 require_once __DIR__ . '/page-blocks-blog.php';
+require_once dirname( __DIR__ ) . '/market-report/report-block.php';
+// Home comparisons share one form and delivery pipeline across page builders.
+require_once dirname( __DIR__ ) . '/home-comparison/block.php';
 require_once __DIR__ . '/class-mlsimport-property-section-assets.php';
 
 /**
@@ -625,7 +628,20 @@ function mlsimport_register_builtin_page_blocks(): void {
 		),
 	);
 
+	// Market reports use SaaS inventory and are available in all supported modes.
+	$blocks['market_report'] = array(
+		'label' => __( 'Market Report', 'mlsimport' ),
+		'render' => 'mlsimport_page_block_market_report',
+		'args' => mlsimport_market_report_args(),
+		'assets' => array(),
+	);
 	// Push each built-in definition into the shared registry.
+	$blocks['home_comparison'] = array(
+		'label' => __( 'Home Comparison Report', 'mlsimport' ),
+		'render' => 'mlsimport_page_block_home_comparison',
+		'args' => mlsimport_home_comparison_args(),
+		'assets' => array(),
+	);
 	foreach ( $blocks as $slug => $def ) {
 		mlsimport_register_page_block( $slug, $def );
 	}

@@ -5,24 +5,24 @@
  * These tools exist only when the site runs in standalone mode (theme 990).
  * Each function is the body of one AI tool, a thin wrapper around the code
  * the site already uses:
- *   - list-agents / update-agent: the agent posts and
+ *   - people-read (action list-agents) / people-change (action update-agent): the agent posts and
  *     Mlsimport_Agent_Metabox::save_fields(), the write of the agent edit
  *     screen. A field that is not named keeps its value (see
  *     mlsimport_mcp_catalog_overlay() in mlsimport-mcp-standalone-listing-edit.php).
- *   - list-saved-searches: the searches visitors saved to get email alerts,
+ *   - people-read (action list-saved-searches): the searches visitors saved to get email alerts,
  *     read with Mlsimport_Saved_Search::ids_by_status() and ::get().
- *   - deactivate-saved-search: Mlsimport_Saved_Search::deactivate(), the same
+ *   - people-change (action deactivate-saved-search): Mlsimport_Saved_Search::deactivate(), the same
  *     call the visitor's unsubscribe link and the wp-admin row action make.
  *
  * A saved search carries a secret link token (it confirms and unsubscribes
  * without a login). The token is never returned.
  *
  * Public interface:
- *   mlsimport_mcp_standalone_people_tools()            the tools of this file
- *   mlsimport_mcp_list_agents()                        tool: list-agents
- *   mlsimport_mcp_update_agent( $input )               tool: update-agent
- *   mlsimport_mcp_list_saved_searches( $input )        tool: list-saved-searches
- *   mlsimport_mcp_deactivate_saved_search( $input )    tool: deactivate-saved-search
+ *   mlsimport_mcp_standalone_people_actions()            the tools of this file
+ *   mlsimport_mcp_list_agents()                        tool: people-read (action list-agents)
+ *   mlsimport_mcp_update_agent( $input )               tool: people-change (action update-agent)
+ *   mlsimport_mcp_list_saved_searches( $input )        tool: people-read (action list-saved-searches)
+ *   mlsimport_mcp_deactivate_saved_search( $input )    tool: people-change (action deactivate-saved-search)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -40,7 +40,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_standalone_people_tools(): array {
+function mlsimport_mcp_standalone_people_actions(): array {
 	$fields = array(
 		'type'                 => 'object',
 		'description'          => 'The fields to change, keyed by field name. A field you do not name keeps its value.',
@@ -58,11 +58,11 @@ function mlsimport_mcp_standalone_people_tools(): array {
 		),
 		'update-agent'            => array(
 			'label'       => 'Change an agent',
-			'description' => 'Changes one agent as its edit screen does: the fields (names as list-agents returns them), the name, the bio, the photo and the status. Only what you name changes.',
+			'description' => 'Changes one agent as its edit screen does: the fields (names as people-read (action list-agents) returns them), the name, the bio, the photo and the status. Only what you name changes.',
 			'input'       => array(
 				'agent_id' => array(
 					'type'        => 'integer',
-					'description' => 'The agent id, from list-agents.',
+					'description' => 'The agent id, from people-read (action list-agents).',
 				),
 				'fields'   => $fields,
 			) + mlsimport_mcp_agent_post_inputs(),
@@ -90,7 +90,7 @@ function mlsimport_mcp_standalone_people_tools(): array {
 			'input'       => array(
 				'search_id' => array(
 					'type'        => 'integer',
-					'description' => 'The saved search id, from list-saved-searches.',
+					'description' => 'The saved search id, from people-read (action list-saved-searches).',
 				),
 			),
 			'required'    => array( 'search_id' ),
@@ -102,7 +102,7 @@ function mlsimport_mcp_standalone_people_tools(): array {
 
 /**
  * The inputs an agent post itself takes (besides its catalog fields), shared
- * by update-agent and create-agent.
+ * by people-change (action update-agent) and people-change (action create-agent).
  *
  * @return array<string, array<string, mixed>>
  */
@@ -195,7 +195,7 @@ function mlsimport_mcp_agent_post_write( int $agent_id, array $input ) {
 }
 
 /**
- * Tool list-agents: the agents with their saved fields.
+ * Tool people-read (action list-agents): the agents with their saved fields.
  *
  * @return array The agents.
  */
@@ -217,14 +217,14 @@ function mlsimport_mcp_list_agents(): array {
 }
 
 /**
- * Tool update-agent: change one agent as its edit screen does.
+ * Tool people-change (action update-agent): change one agent as its edit screen does.
  *
  * @param array $input agent_id, fields, name, bio, photo_id, status.
  * @return array|WP_Error The agent as saved, or the refusal.
  */
 function mlsimport_mcp_update_agent( array $input ) {
 	$agent_id = isset( $input['agent_id'] ) ? (int) $input['agent_id'] : 0;
-	$refusal  = mlsimport_mcp_require_post( $agent_id, 'mlsimport_agent', __( 'That is not an agent. Find the agent id with list-agents.', 'mlsimport' ) );
+	$refusal  = mlsimport_mcp_require_post( $agent_id, 'mlsimport_agent', __( 'That is not an agent. Find the agent id with people-read (action list-agents).', 'mlsimport' ) );
 	if ( null !== $refusal ) {
 		return $refusal;
 	}
@@ -249,7 +249,7 @@ function mlsimport_mcp_update_agent( array $input ) {
 }
 
 /**
- * Tool list-saved-searches: the visitors' saved searches of one status.
+ * Tool people-read (action list-saved-searches): the visitors' saved searches of one status.
  *
  * @param array $input {
  *     @type string $status 'active' (default) | 'pending' | 'unsubscribed'.
@@ -278,7 +278,7 @@ function mlsimport_mcp_list_saved_searches( array $input ): array {
 }
 
 /**
- * Tool deactivate-saved-search: stop the alerts of one saved search.
+ * Tool people-change (action deactivate-saved-search): stop the alerts of one saved search.
  *
  * @param array $input {
  *     @type int $search_id The saved search.
@@ -288,7 +288,7 @@ function mlsimport_mcp_list_saved_searches( array $input ): array {
 function mlsimport_mcp_deactivate_saved_search( array $input ) {
 	$search_id = isset( $input['search_id'] ) ? (int) $input['search_id'] : 0;
 	if ( null === Mlsimport_Saved_Search::get( $search_id ) ) {
-		return new WP_Error( 'mlsimport_search_not_found', __( 'That is not a saved search. Find the id with list-saved-searches.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_search_not_found', __( 'That is not a saved search. Find the id with people-read (action list-saved-searches).', 'mlsimport' ) );
 	}
 
 	// The unsubscribe link's own call.

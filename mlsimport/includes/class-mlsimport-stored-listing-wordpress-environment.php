@@ -61,10 +61,6 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 				'no_found_rows'  => true,
-				// Identity lookup, not a display query: a listing hidden as a
-				// dedupe loser (#282) MUST still be found by its own MLS's
-				// next import, or every update would create a duplicate post.
-				'mlsimport_include_hidden' => true,
 				// Both clauses must match: same key from another MLS is a
 				// DIFFERENT listing and must not be found here.
 				'meta_query'     => array(
@@ -109,13 +105,34 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 	}
 
 	/**
-	 * Permanently delete one excluded Managed Listing through WordPress hooks.
+	 * Permanently delete one excluded Managed Listing and its photos.
+	 *
+	 * wp_delete_post() does not remove attached media, so the attachments are
+	 * collected first and deleted only after the post itself is gone — the same
+	 * order reconciliation uses. A failed post delete leaves the photos intact,
+	 * so a listing that is still visible never loses its gallery.
 	 *
 	 * @param array<string, mixed> $listing Existing listing snapshot.
 	 * @return bool Whether WordPress deleted the post.
 	 */
 	public function delete_listing( array $listing ): bool {
-		return false !== wp_delete_post( (int) ( $listing['id'] ?? 0 ), true );
+		$listing_id  = (int) ( $listing['id'] ?? 0 );
+		$attachments = get_posts(
+			array(
+				'numberposts' => -1,
+				'post_type'   => 'attachment',
+				'post_parent' => $listing_id,
+				'post_status' => 'any',
+				'fields'      => 'ids',
+			)
+		);
+		if ( false === wp_delete_post( $listing_id, true ) ) {
+			return false;
+		}
+		foreach ( $attachments as $attachment_id ) {
+			wp_delete_attachment( (int) $attachment_id, true );
+		}
+		return true;
 	}
 
 	/**
@@ -200,8 +217,21 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 	 */
 	public function reassert_meta( int $listing_id, array $property ): void {
 		$meta = is_array( $property['meta'] ?? null ) ? $property['meta'] : array();
+		// On a theme site the SaaS moves BathroomsTotalInteger out of extra_meta and
+		// into the theme's own key, so a feed that sends no other bathroom field
+		// (REALTOR.ca, issue #393) has its total only there. Read that total before
+		// BathroomsFull, which leaves out the partial bathrooms. Order of preference:
+		//   1. BathroomsTotalDecimal, the only one that can hold 2.5.
+		//   2. BathroomsTotalInteger, when it stayed in extra_meta (no theme schema).
+		//   3. The total the SaaS already placed in a theme key.
+		//   4. BathroomsFull, the last resort when the feed sends no total.
 		$bathrooms = $property['extra_meta']['BathroomsTotalDecimal']
-			?? ( $property['extra_meta']['BathroomsTotalInteger'] ?? ( $property['extra_meta']['BathroomsFull'] ?? '' ) );
+			?? $property['extra_meta']['BathroomsTotalInteger']
+			?? $meta['property_bathrooms']
+			?? $meta['fave_property_bathrooms']
+			?? $meta['REAL_HOMES_property_bathrooms']
+			?? $property['extra_meta']['BathroomsFull']
+			?? '';
 		foreach ( array( 'property_bathrooms', 'fave_property_bathrooms', 'REAL_HOMES_property_bathrooms' ) as $key ) {
 			$meta[ $key ] = '' === $bathrooms || null === $bathrooms ? '' : (float) $bathrooms;
 		}

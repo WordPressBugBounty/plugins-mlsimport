@@ -4,21 +4,21 @@
  *
  * Each function here is the body of one AI tool, a thin wrapper around what
  * the plugin already knows:
- *   - site-environment: mlsimport_resolve_theme_id() (the theme mode), the
+ *   - mls-read (action site-environment): mlsimport_resolve_theme_id() (the theme mode), the
  *     versions, the server's memory and time limits, and the number of import
  *     jobs waiting in the background queue (the execution module's own count).
- *   - onboarding-status: the setup wizard's saved step and "completed" flag.
- *   - run-test-import: mlsimport_run_test_import() (includes/mlsimport-onboarding.php),
+ *   - mls-read (action onboarding-status): the setup wizard's saved step and "completed" flag.
+ *   - import-change (action run-test-import): mlsimport_run_test_import() (includes/mlsimport-onboarding.php),
  *     the wizard's 5-listing test import.
  *
  * The wizard's screens themselves are not tools: the AI does the same work
  * with the account, connection, mapping and task tools.
  *
  * Public interface:
- *   mlsimport_mcp_site_tools()                 the tools of this file
- *   mlsimport_mcp_site_environment()           tool: site-environment
- *   mlsimport_mcp_onboarding_status()          tool: onboarding-status
- *   mlsimport_mcp_run_test_import( $input )    tool: run-test-import
+ *   mlsimport_mcp_site_actions()                 the tools of this file
+ *   mlsimport_mcp_site_environment()           tool: mls-read (action site-environment)
+ *   mlsimport_mcp_onboarding_status()          tool: mls-read (action onboarding-status)
+ *   mlsimport_mcp_run_test_import( $input )    tool: import-change (action run-test-import)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -36,7 +36,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_site_tools(): array {
+function mlsimport_mcp_site_actions(): array {
 	$read = static function ( string $label, string $description, string $callback ): array {
 		return array(
 			'label'       => $label,
@@ -53,11 +53,11 @@ function mlsimport_mcp_site_tools(): array {
 		'onboarding-status' => $read( 'Setup wizard status', 'Reads whether the wp-admin setup wizard was completed and which step it is on. The wizard itself is not run from here; the same work is done with the account, connection, mapping and task tools.', 'mlsimport_mcp_onboarding_status' ),
 		'run-test-import'   => array(
 			'label'       => 'Run a 5-listing test import',
-			'description' => 'Starts the setup wizard\'s test: imports up to 5 listings of an import task in the background, to prove the setup works. It also sets the task to import 5 listings. Follow it with import-status.',
+			'description' => 'Starts the setup wizard\'s test: imports up to 5 listings of an import task in the background, to prove the setup works. It also sets the task to import 5 listings. Follow it with import-read (action import-status).',
 			'input'       => array(
 				'task_id' => array(
 					'type'        => 'integer',
-					'description' => 'The import task id, from list-tasks or create-task.',
+					'description' => 'The import task id, from import-read (action list-tasks) or import-change (action create-task).',
 				),
 			),
 			'required'    => array( 'task_id' ),
@@ -68,7 +68,7 @@ function mlsimport_mcp_site_tools(): array {
 }
 
 /**
- * Tool site-environment: how the site is set up for MLSImport.
+ * Tool mls-read (action site-environment): how the site is set up for MLSImport.
  *
  * @return array Theme mode, versions, server limits, background queue.
  */
@@ -96,7 +96,7 @@ function mlsimport_mcp_site_environment(): array {
 }
 
 /**
- * Tool onboarding-status: where the wp-admin setup wizard stands.
+ * Tool mls-read (action onboarding-status): where the wp-admin setup wizard stands.
  *
  * Reads the saved values only; nothing is changed (the wizard's own
  * "current step" function also saves, so it is not used here).
@@ -120,7 +120,7 @@ function mlsimport_mcp_onboarding_status(): array {
 }
 
 /**
- * Tool run-test-import: the wizard's 5-listing test import for one task.
+ * Tool import-change (action run-test-import): the wizard's 5-listing test import for one task.
  *
  * @param array $input {
  *     @type int $task_id Import Task to test.
@@ -144,6 +144,6 @@ function mlsimport_mcp_run_test_import( array $input ) {
 		'run_id'   => $start['run_id'],
 		'task_id'  => $task_id,
 		'expected' => (int) $start['found'],
-		'note'     => __( 'The test import runs in the background. Use import-status once when the client asks whether it is done; do not wait in a loop.', 'mlsimport' ),
+		'note'     => __( 'The test import runs in the background. Use import-read (action import-status) once when the client asks whether it is done; do not wait in a loop.', 'mlsimport' ),
 	);
 }

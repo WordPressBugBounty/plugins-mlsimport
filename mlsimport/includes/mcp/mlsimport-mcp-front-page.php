@@ -9,9 +9,9 @@
  * standalone.
  *
  * Public interface:
- *   mlsimport_mcp_front_page_tools()           the tools of this file
+ *   mlsimport_mcp_front_page_actions()           the tools of this file
  *   mlsimport_mcp_reading_settings()           the three options, with each page's title and url
- *   mlsimport_mcp_get_reading_settings()       tool: get-reading-settings
+ *   mlsimport_mcp_get_reading_settings()       tool: site-read (action get-reading-settings)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_front_page_tools(): array {
+function mlsimport_mcp_front_page_actions(): array {
 	return array(
 		'get-reading-settings' => array(
 			'label'       => 'What the homepage shows',
@@ -38,11 +38,11 @@ function mlsimport_mcp_front_page_tools(): array {
 		),
 		'set-front-page'       => array(
 			'label'       => 'Make a page the homepage',
-			'description' => 'Makes a published page from list-pages the site\'s homepage (Settings -> Reading: show_on_front = page), and optionally another published page the posts page. This replaces the live homepage at once, so read get-reading-settings first and tell the client what the homepage is now before calling. The answer repeats the previous settings, so the same tool can put them back.',
+			'description' => 'Makes a published page from site-read (action list-pages) the site\'s homepage (Settings -> Reading: show_on_front = page), and optionally another published page the posts page. This replaces the live homepage at once, so read site-read (action get-reading-settings) first and tell the client what the homepage is now before calling. The answer repeats the previous settings, so the same tool can put them back.',
 			'input'       => array(
 				'page_id'       => array(
 					'type'        => 'integer',
-					'description' => 'The published page to show as the homepage, from list-pages.',
+					'description' => 'The published page to show as the homepage, from site-read (action list-pages).',
 				),
 				'posts_page_id' => array(
 					'type'        => 'integer',
@@ -68,13 +68,13 @@ function mlsimport_mcp_published_page_require( int $page_id ) {
 		return $page;
 	}
 	if ( 'publish' !== $page->post_status ) {
-		return new WP_Error( 'mlsimport_page_not_published', sprintf( /* translators: 1: page title, 2: page status. */ __( 'The page "%1$s" is %2$s, not published. Publish it first with update-page, then make it the homepage.', 'mlsimport' ), $page->post_title, $page->post_status ) );
+		return new WP_Error( 'mlsimport_page_not_published', sprintf( /* translators: 1: page title, 2: page status. */ __( 'The page "%1$s" is %2$s, not published. Publish it first with content-change (action update-page), then make it the homepage.', 'mlsimport' ), $page->post_title, $page->post_status ) );
 	}
 	return $page;
 }
 
 /**
- * Tool set-front-page: a page becomes the homepage, optionally another the posts page.
+ * Tool content-change (action set-front-page): a page becomes the homepage, optionally another the posts page.
  *
  * Step by step:
  * 1. Both pages must exist and be published, and must not be the same page.
@@ -153,7 +153,7 @@ function mlsimport_mcp_reading_settings(): array {
 }
 
 /**
- * Tool get-reading-settings.
+ * Tool site-read (action get-reading-settings).
  *
  * @param array $input Unused.
  * @return array show_on_front, page_on_front, page_for_posts.

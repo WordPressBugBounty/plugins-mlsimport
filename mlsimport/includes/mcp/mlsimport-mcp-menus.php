@@ -17,10 +17,10 @@
  *   parent (the item_id it sits under; 0 at the top), position (1-based).
  *
  * Public interface:
- *   mlsimport_mcp_menu_tools()                 the tools of this file
+ *   mlsimport_mcp_menu_actions()                 the tools of this file
  *   mlsimport_mcp_menu_item_summary( $item )   one menu item, as the tools answer it
  *   mlsimport_mcp_menu_summary( $menu )        one menu with its items and locations
- *   mlsimport_mcp_list_menus( $input )         tool: list-menus
+ *   mlsimport_mcp_list_menus( $input )         tool: site-read (action list-menus)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -35,7 +35,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_menu_tools(): array {
+function mlsimport_mcp_menu_actions(): array {
 	return array(
 		'list-menus'  => array(
 			'label'       => 'List the menus',
@@ -47,7 +47,7 @@ function mlsimport_mcp_menu_tools(): array {
 		),
 		'create-menu' => array(
 			'label'       => 'Create a menu',
-			'description' => 'Creates an empty menu and, optionally, shows it in theme locations from list-menus. A menu shown in a location replaces the menu that was there. On a block theme create it with type navigation: that is the kind its header shows. Add items with add-menu-item.',
+			'description' => 'Creates an empty menu and, optionally, shows it in theme locations from site-read (action list-menus). A menu shown in a location replaces the menu that was there. On a block theme create it with type navigation: that is the kind its header shows. Add items with menus-change (action add-menu-item).',
 			'input'       => array(
 				'name'      => array(
 					'type'        => 'string',
@@ -62,11 +62,11 @@ function mlsimport_mcp_menu_tools(): array {
 		),
 		'update-menu' => array(
 			'label'       => 'Rename a menu or change where it shows',
-			'description' => 'Renames a menu from list-menus and/or sets the theme locations it is shown in. locations is the full list: the menu leaves any location not named (an empty list takes it out of all), and a named location shows this menu instead of the one it had. Leave locations out to keep them.',
+			'description' => 'Renames a menu from site-read (action list-menus) and/or sets the theme locations it is shown in. locations is the full list: the menu leaves any location not named (an empty list takes it out of all), and a named location shows this menu instead of the one it had. Leave locations out to keep them.',
 			'input'       => array(
 				'menu_id'   => array(
 					'type'        => 'integer',
-					'description' => 'The menu id, from list-menus.',
+					'description' => 'The menu id, from site-read (action list-menus).',
 				),
 				'type'      => mlsimport_mcp_menu_type_input(),
 				'name'      => array(
@@ -83,7 +83,7 @@ function mlsimport_mcp_menu_tools(): array {
 }
 
 /**
- * The "locations" input, shared by create-menu and update-menu.
+ * The "locations" input, shared by menus-change (action create-menu) and menus-change (action update-menu).
  *
  * @return array JSON-schema property.
  */
@@ -91,7 +91,7 @@ function mlsimport_mcp_menu_locations_input(): array {
 	return array(
 		'type'        => 'array',
 		'items'       => array( 'type' => 'string' ),
-		'description' => 'Theme location slugs from list-menus to show this menu in.',
+		'description' => 'Theme location slugs from site-read (action list-menus) to show this menu in.',
 	);
 }
 
@@ -109,7 +109,7 @@ function mlsimport_mcp_menu_check_locations( array $locations ) {
 				'mlsimport_menu_location_unknown',
 				sprintf(
 					/* translators: %s: location slug. */
-					__( 'The theme has no menu location "%s". Read the locations with list-menus.', 'mlsimport' ),
+					__( 'The theme has no menu location "%s". Read the locations with site-read (action list-menus).', 'mlsimport' ),
 					(string) $location
 				)
 			);
@@ -136,7 +136,7 @@ function mlsimport_mcp_menu_assign_locations( int $menu_id, array $locations ): 
 }
 
 /**
- * Tool create-menu: a new empty menu, optionally shown in theme locations.
+ * Tool menus-change (action create-menu): a new empty menu, optionally shown in theme locations.
  *
  * Step by step:
  * 1. Check the locations first, so a refusal creates nothing.
@@ -165,20 +165,20 @@ function mlsimport_mcp_create_menu( array $input ) {
 		return $menu_id;
 	}
 
-	// Step 3: the locations, then the menu as list-menus shows it.
+	// Step 3: the locations, then the menu as site-read (action list-menus) shows it.
 	mlsimport_mcp_menu_assign_locations( (int) $menu_id, $locations );
 	return mlsimport_mcp_menu_summary( wp_get_nav_menu_object( $menu_id ) );
 }
 
 /**
- * Tool update-menu: rename a menu and/or set exactly where it shows.
+ * Tool menus-change (action update-menu): rename a menu and/or set exactly where it shows.
  *
  * Step by step:
  * 1. The menu and the named locations must exist; a refusal changes nothing.
  * 2. Rename (WordPress refuses a name another menu uses).
  * 3. When locations is given: take the menu out of every location not named,
  *    then show it in the named ones.
- * 4. Answer with the menu as list-menus shows it.
+ * 4. Answer with the menu as site-read (action list-menus) shows it.
  *
  * @param array $input menu_id, name, locations.
  * @return array|WP_Error The menu, or the refusal.
@@ -283,7 +283,7 @@ function mlsimport_mcp_menu_summary( $menu ): array {
 }
 
 /**
- * Tool list-menus: every menu, and every menu location of the theme.
+ * Tool site-read (action list-menus): every menu, and every menu location of the theme.
  *
  * @param array $input Unused.
  * @return array menus, locations, note (when the theme has no locations).

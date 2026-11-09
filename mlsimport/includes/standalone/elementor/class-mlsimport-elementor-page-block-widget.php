@@ -144,8 +144,9 @@ abstract class Mlsimport_Elementor_Page_Block_Widget extends \Elementor\Widget_B
 				// A taxonomy with no terms yet gets no picker (in the editor). Still
 				// registered on the front end so a saved pick isn't dropped.
 				$cargs = $this->control_args( $field );
-				// In the editor, skip an empty-option picker; keep it on the front end.
-				if ( is_admin() && empty( $cargs['options'] ) ) {
+				// In the editor, skip an empty-option picker; keep it on the front end. A
+				// picker whose choices follow another control fills in from the editor script.
+				if ( is_admin() && empty( $cargs['options'] ) && empty( $field['options_by'] ) ) {
 					continue;
 				}
 				$this->add_control( $key, $cargs );
@@ -280,6 +281,18 @@ abstract class Mlsimport_Elementor_Page_Block_Widget extends \Elementor\Widget_B
 		if ( 'select' === $type && ! empty( $field['options'] ) ) {
 			return array( 'label' => $label, 'type' => \Elementor\Controls_Manager::SELECT, 'options' => $field['options'], 'default' => $default );
 		}
+		// Searchable single choice. The empty option lets the owner clear the pick; the
+		// choices themselves can follow another control (see options_by in the schema).
+		if ( 'combobox' === $type ) {
+			return array(
+				'label'          => $label,
+				'type'           => \Elementor\Controls_Manager::SELECT2,
+				'options'        => array( '' => '' ) + ( isset( $field['options'] ) ? (array) $field['options'] : array() ),
+				'default'        => $default,
+				'label_block'    => true,
+				'select2options' => array( 'placeholder' => __( 'Search…', 'mlsimport' ) ),
+			);
+		}
 		if ( 'multiselect' === $type ) {
 			// SELECT2 in multiple mode = a searchable multi-select. Options resolve only
 			// in the admin editor (the front end reads the saved value and never needs
@@ -303,8 +316,9 @@ abstract class Mlsimport_Elementor_Page_Block_Widget extends \Elementor\Widget_B
 				'label_block' => true,
 			);
 		}
-		// Fallback: any unrecognized type becomes a plain TEXT control.
-		return array( 'label' => $label, 'type' => \Elementor\Controls_Manager::TEXT, 'default' => $default );
+		// Fallback: any unrecognized type becomes a plain TEXT control, full width
+		// like the textarea above, so a comma list (search fields) stays readable.
+		return array( 'label' => $label, 'type' => \Elementor\Controls_Manager::TEXT, 'default' => $default, 'label_block' => true );
 	}
 
 	/**
@@ -968,6 +982,82 @@ trait Mlsimport_Listing_Search_Bar_Controls {
 	}
 
 	/**
+	 * Settings — per-page, the filter-bar toggle and the bar's column count. Shared
+	 * by the Property List and Search Results widgets.
+	 *
+	 * @return void
+	 */
+	protected function register_search_bar_settings_section(): void {
+		$this->start_controls_section( 'mlsimport_settings', array( 'label' => __( 'Settings', 'mlsimport' ) ) );
+		$this->add_control(
+			'count',
+			array(
+				'label'   => __( 'Properties per page', 'mlsimport' ),
+				'type'    => \Elementor\Controls_Manager::NUMBER,
+				'min'     => 1,
+				'default' => 12,
+			)
+		);
+		$this->add_control(
+			'show_filter_bar',
+			array(
+				'label'   => __( 'Show filter bar', 'mlsimport' ),
+				'type'    => \Elementor\Controls_Manager::SWITCHER,
+				'default' => 'yes',
+			)
+		);
+		$this->add_control(
+			'fields_per_row',
+			array(
+				'label'   => __( 'Search fields per row', 'mlsimport' ),
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'options' => array( '3' => '3', '4' => '4', '5' => '5', '6' => '6' ),
+				'default' => '4',
+			)
+		);
+		$this->end_controls_section();
+	}
+
+	/**
+	 * A widget saved before the per-field switchers kept its fields as the raw
+	 * `search_fields` comma list. Turn that list into switcher values when the
+	 * widget loads, so the editor shows the owner's fields and the page keeps them.
+	 *
+	 * @param array      $data Element data.
+	 * @param array|null $args Element args.
+	 */
+	public function __construct( $data = array(), $args = null ) {
+		if ( isset( $data['settings'] ) && is_array( $data['settings'] ) ) {
+			$data['settings'] = self::migrate_search_fields( $data['settings'] );
+		}
+		parent::__construct( $data, $args );
+	}
+
+	/**
+	 * Saved comma list → one 'yes'/'' switcher per catalog field. A no-op once any
+	 * switcher is saved, or when no list was saved.
+	 *
+	 * @param array $settings Saved widget settings.
+	 * @return array
+	 */
+	private static function migrate_search_fields( array $settings ): array {
+		foreach ( array_keys( $settings ) as $key ) {
+			if ( 0 === strpos( (string) $key, self::field_prefix() ) ) {
+				return $settings;
+			}
+		}
+		$list = isset( $settings['search_fields'] ) ? trim( (string) $settings['search_fields'] ) : '';
+		if ( '' === $list ) {
+			return $settings;
+		}
+		$on = 'none' === $list ? array() : array_map( 'trim', explode( ',', $list ) );
+		foreach ( array_keys( Mlsimport_Page_Block_Search_Fields::labels() ) as $field ) {
+			$settings[ self::field_prefix() . $field ] = in_array( $field, $on, true ) ? 'yes' : '';
+		}
+		return $settings;
+	}
+
+	/**
 	 * Serialize the per-field switchers, preserving catalog order. Every field on →
 	 * '' (the default: show all); every field off → the 'none' marker (an explicit
 	 * empty form, distinct from the default); otherwise the comma list. The same
@@ -1060,54 +1150,36 @@ class Mlsimport_Elementor_Item_List_Widget extends Mlsimport_Elementor_Page_Bloc
 	 * @return void
 	 */
 	protected function register_controls() {
-		$this->register_settings_section();
+		$this->register_search_bar_settings_section();
 		$this->register_initial_filters_section();
 		$this->register_custom_parameters_section();
 		$this->register_search_fields_section();
 		$this->register_style_controls();
 	}
+}
+
+/**
+ * Search Results. The same Settings, per-field Search fields switches and
+ * listing-card Style tab as the Property List, whose cards it renders too.
+ */
+class Mlsimport_Elementor_Property_List_Filters_Widget extends Mlsimport_Elementor_Page_Block_Widget {
+
+	use Mlsimport_Listing_Card_Style_Controls;
+	use Mlsimport_Listing_Search_Bar_Controls;
+
+	protected function get_block_slug(): string {
+		return 'property_list_filters';
+	}
 
 	/**
-	 * Settings — per-page, the filter-bar toggle and the bar's column count.
+	 * Settings, Search fields, then the Style tab.
 	 *
 	 * @return void
 	 */
-	private function register_settings_section(): void {
-		$this->start_controls_section( 'mlsimport_settings', array( 'label' => __( 'Settings', 'mlsimport' ) ) );
-		$this->add_control(
-			'count',
-			array(
-				'label'   => __( 'Properties per page', 'mlsimport' ),
-				'type'    => \Elementor\Controls_Manager::NUMBER,
-				'min'     => 1,
-				'default' => 12,
-			)
-		);
-		$this->add_control(
-			'show_filter_bar',
-			array(
-				'label'   => __( 'Show filter bar', 'mlsimport' ),
-				'type'    => \Elementor\Controls_Manager::SWITCHER,
-				'default' => 'yes',
-			)
-		);
-		$this->add_control(
-			'fields_per_row',
-			array(
-				'label'   => __( 'Search fields per row', 'mlsimport' ),
-				'type'    => \Elementor\Controls_Manager::SELECT,
-				'options' => array( '3' => '3', '4' => '4', '5' => '5', '6' => '6' ),
-				'default' => '4',
-			)
-		);
-		$this->end_controls_section();
-	}
-}
-
-/** Search Results. */
-class Mlsimport_Elementor_Property_List_Filters_Widget extends Mlsimport_Elementor_Page_Block_Widget {
-	protected function get_block_slug(): string {
-		return 'property_list_filters';
+	protected function register_controls() {
+		$this->register_search_bar_settings_section();
+		$this->register_search_fields_section();
+		$this->register_style_controls();
 	}
 }
 
@@ -3533,5 +3605,7 @@ function mlsimport_elementor_page_block_widgets(): array {
 		new Mlsimport_Elementor_Category_List_Widget(),
 		new Mlsimport_Elementor_Saved_Widget(),
 		new Mlsimport_Elementor_Blog_Posts_Widget(),
+		new Mlsimport_Elementor_Market_Report_Widget(),
+		new Mlsimport_Elementor_Home_Comparison_Widget(),
 	);
 }

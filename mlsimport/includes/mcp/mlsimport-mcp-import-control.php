@@ -4,18 +4,18 @@
  *
  * Each function here is the body of one AI tool, a thin wrapper around the
  * methods the Import Task screen itself uses:
- *   - stop-import calls Mlsimport_Admin::mlsimport_stop_import_for_task(),
+ *   - import-change (action stop-import) calls Mlsimport_Admin::mlsimport_stop_import_for_task(),
  *     the Stop button's sequence.
- *   - revive-import calls Mlsimport_Admin::mlsimport_revive_import_for_task(),
+ *   - import-change (action revive-import) calls Mlsimport_Admin::mlsimport_revive_import_for_task(),
  *     the watchdog the progress poll runs: it restarts the background worker
  *     of an import that went silent, and does nothing otherwise.
  *
  * Starting an import and reading its status live in mlsimport-mcp-imports.php.
  *
  * Public interface:
- *   mlsimport_mcp_import_control_tools()    the tools of this file
- *   mlsimport_mcp_stop_import( $input )     tool: stop-import
- *   mlsimport_mcp_revive_import( $input )   tool: revive-import
+ *   mlsimport_mcp_import_control_actions()    the tools of this file
+ *   mlsimport_mcp_stop_import( $input )     tool: import-change (action stop-import)
+ *   mlsimport_mcp_revive_import( $input )   tool: import-change (action revive-import)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -33,10 +33,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_import_control_tools(): array {
+function mlsimport_mcp_import_control_actions(): array {
 	$task_id = array(
 		'type'        => 'integer',
-		'description' => 'The import task id returned by create-task.',
+		'description' => 'The import task id returned by import-change (action create-task).',
 	);
 
 	return array(
@@ -50,7 +50,7 @@ function mlsimport_mcp_import_control_tools(): array {
 		),
 		'revive-import'       => array(
 			'label'       => 'Restart a stalled import',
-			'description' => 'Restarts the background worker of an import that went silent (import-status shows it running but the handled count no longer moves). Does nothing when the import is still active or already finished.',
+			'description' => 'Restarts the background worker of an import that went silent (import-read (action import-status) shows it running but the handled count no longer moves). Does nothing when the import is still active or already finished.',
 			'input'       => array( 'task_id' => $task_id ),
 			'required'    => array( 'task_id' ),
 			'callback'    => 'mlsimport_mcp_revive_import',
@@ -60,7 +60,7 @@ function mlsimport_mcp_import_control_tools(): array {
 }
 
 /**
- * Tool stop-import: ask the running import of one Import Task to stop.
+ * Tool import-change (action stop-import): ask the running import of one Import Task to stop.
  *
  * @param array $input {
  *     @type int $task_id Import Task whose import to stop.
@@ -89,7 +89,7 @@ function mlsimport_mcp_stop_import( array $input ) {
 }
 
 /**
- * Tool revive-import: restart the worker of an import that went silent.
+ * Tool import-change (action revive-import): restart the worker of an import that went silent.
  *
  * @param array $input {
  *     @type int $task_id Import Task whose import to restart.
@@ -114,7 +114,7 @@ function mlsimport_mcp_revive_import( array $input ) {
 		''                => __( 'A new background worker was queued; the import continues where it stopped.', 'mlsimport' ),
 		'no_active_run'   => __( 'This task has no import in progress.', 'mlsimport' ),
 		'recent_activity' => __( 'The import is still active; nothing to restart.', 'mlsimport' ),
-		'stalled'         => __( 'The server ended the import worker several times at the same listing, so the import was marked failed. See import-status for the reason.', 'mlsimport' ),
+		'stalled'         => __( 'The server ended the import worker several times at the same listing, so the import was marked failed. See import-read (action import-status) for the reason.', 'mlsimport' ),
 	);
 	$reason = (string) ( $revive['reason'] ?? '' );
 

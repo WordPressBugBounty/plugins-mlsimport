@@ -2,7 +2,7 @@
 /**
  * AI tools (MCP): delete a whole menu.
  *
- * Like every tool that deletes, delete-menu needs two calls, enforced by the
+ * Like every tool that deletes, site-delete (action delete-menu) needs two calls, enforced by the
  * plugin (mlsimport-mcp-confirm.php): the first call deletes nothing and
  * answers with the menu's name, how many items it has and the theme locations
  * that show it, plus a one-time confirmation code; the second call, with that
@@ -13,8 +13,8 @@
  * pages, posts and terms the items pointed at stay.
  *
  * Public interface:
- *   mlsimport_mcp_menu_delete_tools()      the tools of this file
- *   mlsimport_mcp_delete_menu( $input )    tool: delete-menu
+ *   mlsimport_mcp_menu_delete_actions()      the tools of this file
+ *   mlsimport_mcp_delete_menu( $input )    tool: site-delete (action delete-menu)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -29,15 +29,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_menu_delete_tools(): array {
+function mlsimport_mcp_menu_delete_actions(): array {
 	return array(
 		'delete-menu' => array(
 			'label'       => 'Delete a menu',
-			'description' => 'Deletes one menu from list-menus with all its items; the theme locations that showed it are left empty. The pages, posts and terms the items linked to stay on the site. Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.',
+			'description' => 'Deletes one menu from site-read (action list-menus) with all its items; the theme locations that showed it are left empty. The pages, posts and terms the items linked to stay on the site. Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.',
 			'input'       => array(
 				'menu_id'           => array(
 					'type'        => 'integer',
-					'description' => 'The menu id, from list-menus.',
+					'description' => 'The menu id, from site-read (action list-menus).',
 				),
 				'type'              => mlsimport_mcp_menu_type_input(),
 				'confirmation_code' => array(
@@ -54,7 +54,7 @@ function mlsimport_mcp_menu_delete_tools(): array {
 }
 
 /**
- * Tool delete-menu: one menu and its items (two calls).
+ * Tool site-delete (action delete-menu): one menu and its items (two calls).
  *
  * Step by step:
  * 1. The menu must exist.

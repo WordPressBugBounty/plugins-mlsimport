@@ -33,6 +33,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class MlsgridResoClass extends ResoBase {
 
+	/** MLS Grid forbids Latitude/Longitude and PropertySubType query filters. */
+	public function supports_home_comparisons() {
+		return false;
+	}
+
 	/** @var string Stable provider type saved for MLS Grid. */
 	protected $provider_type = 'mlsgrid';
 

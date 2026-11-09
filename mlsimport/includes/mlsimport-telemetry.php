@@ -609,9 +609,6 @@ function mlsimport_telemetry_sample_completeness(): array {
 			),
 		),
 		'no_found_rows'  => true,
-		// Telemetry samples STORED listings; dedupe-hidden copies (#282) are
-		// stored and must count.
-		'mlsimport_include_hidden' => true,
 	);
 
 	// Run the query (guard for environments without get_posts()).

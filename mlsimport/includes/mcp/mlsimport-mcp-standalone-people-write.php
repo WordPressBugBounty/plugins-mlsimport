@@ -3,22 +3,22 @@
  * AI tools (MCP), standalone mode only: adding and removing agents, removing
  * a visitor's saved search, and sending the saved-search alerts now.
  *
- * The tool create-agent makes an agent post the way "Add New" on the Agents screen
+ * The tool people-change (action create-agent) makes an agent post the way "Add New" on the Agents screen
  * does (name, bio, photo, catalog fields of Mlsimport_Agent_Metabox).
- * delete-agent deletes one for good and hands the listings that pointed at
+ * standalone-delete (action delete-agent) deletes one for good and hands the listings that pointed at
  * it back to the MLS feed's own agent, so no lead is lost. delete-saved-
  * search is the Delete row action of the Saved Searches list.
- * send-saved-search-alert runs the daily alert job now, or mails one search
+ * people-change (action send-saved-search-alert) runs the daily alert job now, or mails one search
  * now. Every delete needs two calls (mlsimport-mcp-confirm.php). The agent
- * view and the agent post inputs are shared with update-agent
+ * view and the agent post inputs are shared with people-change (action update-agent)
  * (mlsimport-mcp-standalone-people.php).
  *
  * Public interface:
- *   mlsimport_mcp_standalone_people_write_tools()   the tools of this file
- *   mlsimport_mcp_create_agent( $input )            tool: create-agent
- *   mlsimport_mcp_delete_agent( $input )            tool: delete-agent
- *   mlsimport_mcp_delete_saved_search( $input )     tool: delete-saved-search
- *   mlsimport_mcp_send_saved_search_alert( $input ) tool: send-saved-search-alert
+ *   mlsimport_mcp_standalone_people_write_actions()   the tools of this file
+ *   mlsimport_mcp_create_agent( $input )            tool: people-change (action create-agent)
+ *   mlsimport_mcp_delete_agent( $input )            tool: standalone-delete (action delete-agent)
+ *   mlsimport_mcp_delete_saved_search( $input )     tool: standalone-delete (action delete-saved-search)
+ *   mlsimport_mcp_send_saved_search_alert( $input ) tool: people-change (action send-saved-search-alert)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -33,7 +33,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_standalone_people_write_tools(): array {
+function mlsimport_mcp_standalone_people_write_actions(): array {
 	$two_calls = ' Needs two calls: the first call deletes nothing and returns what would be deleted and a confirmation_code; tell the client, and only after they confirm call again with the same inputs and that code.';
 	$code      = array(
 		'confirmation_code' => array(
@@ -43,17 +43,17 @@ function mlsimport_mcp_standalone_people_write_tools(): array {
 	);
 	$agent_id  = array(
 		'type'        => 'integer',
-		'description' => 'The agent id, from list-agents.',
+		'description' => 'The agent id, from people-read (action list-agents).',
 	);
 	$search_id = array(
 		'type'        => 'integer',
-		'description' => 'The saved search id, from list-saved-searches.',
+		'description' => 'The saved search id, from people-read (action list-saved-searches).',
 	);
 
 	return array(
 		'create-agent'            => array(
 			'label'       => 'Add an agent',
-			'description' => 'Adds an agent to the site, as "Add New" on the Agents screen does: the name is required; the bio, the photo (an attachment id of an image in the Media Library), the status (published unless draft) and the fields of the agent edit screen (names as list-agents returns them) are optional.',
+			'description' => 'Adds an agent to the site, as "Add New" on the Agents screen does: the name is required; the bio, the photo (an attachment id of an image in the Media Library), the status (published unless draft) and the fields of the agent edit screen (names as people-read (action list-agents) returns them) are optional.',
 			'input'       => array(
 				'fields' => array(
 					'type'                 => 'object',
@@ -76,7 +76,7 @@ function mlsimport_mcp_standalone_people_write_tools(): array {
 		),
 		'delete-saved-search'     => array(
 			'label'       => 'Delete a saved search',
-			'description' => 'Deletes one visitor\'s saved search for good, as the Delete action of the Saved Searches list does; the visitor gets no more alerts and nothing of theirs is kept. To only stop the alerts and keep the record, use deactivate-saved-search.' . $two_calls,
+			'description' => 'Deletes one visitor\'s saved search for good, as the Delete action of the Saved Searches list does; the visitor gets no more alerts and nothing of theirs is kept. To only stop the alerts and keep the record, use people-change (action deactivate-saved-search).' . $two_calls,
 			'input'       => array( 'search_id' => $search_id ) + $code,
 			'required'    => array( 'search_id' ),
 			'callback'    => 'mlsimport_mcp_delete_saved_search',
@@ -95,17 +95,17 @@ function mlsimport_mcp_standalone_people_write_tools(): array {
 }
 
 /**
- * Tool create-agent: add an agent.
+ * Tool people-change (action create-agent): add an agent.
  *
  * Step by step:
  * 1. The name is required; the fields must be catalog fields (checked with
  *    the overlay helper on an empty post, so an unknown name is refused
  *    before anything exists).
  * 2. Make the post, then write the post inputs and the fields the same way
- *    update-agent does. A refused photo removes the post again.
+ *    people-change (action update-agent) does. A refused photo removes the post again.
  *
  * @param array $input name, bio, photo_id, status, fields.
- * @return array|WP_Error The new agent (as list-agents shows it), or the refusal.
+ * @return array|WP_Error The new agent (as people-read (action list-agents) shows it), or the refusal.
  */
 function mlsimport_mcp_create_agent( array $input ) {
 	$name = isset( $input['name'] ) ? sanitize_text_field( (string) $input['name'] ) : '';
@@ -169,14 +169,14 @@ function mlsimport_mcp_agent_listings( int $agent_id ): array {
 }
 
 /**
- * Tool delete-agent: delete one agent for good (two calls).
+ * Tool standalone-delete (action delete-agent): delete one agent for good (two calls).
  *
  * @param array $input agent_id, confirmation_code.
  * @return array|WP_Error The preview, "deleted", or the refusal.
  */
 function mlsimport_mcp_delete_agent( array $input ) {
 	$agent_id = isset( $input['agent_id'] ) ? (int) $input['agent_id'] : 0;
-	$refusal  = mlsimport_mcp_require_post( $agent_id, 'mlsimport_agent', __( 'That is not an agent. Find the agent id with list-agents.', 'mlsimport' ) );
+	$refusal  = mlsimport_mcp_require_post( $agent_id, 'mlsimport_agent', __( 'That is not an agent. Find the agent id with people-read (action list-agents).', 'mlsimport' ) );
 	if ( null !== $refusal ) {
 		return $refusal;
 	}
@@ -210,7 +210,7 @@ function mlsimport_mcp_delete_agent( array $input ) {
 }
 
 /**
- * Tool delete-saved-search: delete one saved search for good (two calls).
+ * Tool standalone-delete (action delete-saved-search): delete one saved search for good (two calls).
  *
  * @param array $input search_id, confirmation_code.
  * @return array|WP_Error The preview, "deleted", or the refusal.
@@ -219,7 +219,7 @@ function mlsimport_mcp_delete_saved_search( array $input ) {
 	$search_id = isset( $input['search_id'] ) ? (int) $input['search_id'] : 0;
 	$search    = Mlsimport_Saved_Search::get( $search_id );
 	if ( null === $search ) {
-		return new WP_Error( 'mlsimport_search_not_found', __( 'That is not a saved search. Find the id with list-saved-searches.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_search_not_found', __( 'That is not a saved search. Find the id with people-read (action list-saved-searches).', 'mlsimport' ) );
 	}
 	$pending = mlsimport_mcp_confirm_or_preview(
 		'delete-saved-search',
@@ -245,7 +245,7 @@ function mlsimport_mcp_delete_saved_search( array $input ) {
 }
 
 /**
- * Tool send-saved-search-alert: mail one saved search now, or run the daily
+ * Tool people-change (action send-saved-search-alert): mail one saved search now, or run the daily
  * job now.
  *
  * @param array $input search_id (optional).
@@ -264,7 +264,7 @@ function mlsimport_mcp_send_saved_search_alert( array $input ) {
 	}
 	$search = Mlsimport_Saved_Search::get( $search_id );
 	if ( null === $search ) {
-		return new WP_Error( 'mlsimport_search_not_found', __( 'That is not a saved search. Find the id with list-saved-searches.', 'mlsimport' ) );
+		return new WP_Error( 'mlsimport_search_not_found', __( 'That is not a saved search. Find the id with people-read (action list-saved-searches).', 'mlsimport' ) );
 	}
 	if ( 'active' !== $search['status'] ) {
 		return new WP_Error( 'mlsimport_search_not_active', sprintf( /* translators: %s: the saved search status. */ __( 'Only an active saved search is mailed; this one is %s.', 'mlsimport' ), $search['status'] ) );

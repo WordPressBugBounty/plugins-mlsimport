@@ -1,6 +1,6 @@
 <?php
 /**
- * AI tools (MCP): the fields of a blog post, as create-post and update-post
+ * AI tools (MCP): the fields of a blog post, as content-change (action create-post) and content-change (action update-post)
  * take them.
  *
  * One checker turns the tool input into the row wp_insert_post() stores:
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The checked fields create-post and update-post store.
+ * The checked fields content-change (action create-post) and content-change (action update-post) store.
  *
  * Step by step:
  * 1. title, content (HTML, cleaned as the editor cleans it) and excerpt go
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * 2. status: scheduled becomes WordPress's future and needs a date; a date
  *    is parsed in site time and refused when unreadable.
  * 3. featured_image_id must be an image; categories are looked up by id,
- *    slug or name (an unknown one is refused, pointing at create-category);
+ *    slug or name (an unknown one is refused, pointing at content-change (action create-category));
  *    tags are names, created by WordPress when new.
  *
  * @param array $input The tool input.
@@ -62,6 +62,9 @@ function mlsimport_mcp_post_fields( array $input ) {
 		// wall-clock time; the post keeps it as site time, as the editor does.
 		$fields['post_date']     = gmdate( 'Y-m-d H:i:s', $timestamp );
 		$fields['post_date_gmt'] = get_gmt_from_date( $fields['post_date'] );
+		// Without edit_date WordPress clears the date of a draft, and a scheduled
+		// draft would then go live at once.
+		$fields['edit_date'] = true;
 	} elseif ( 'future' === ( $fields['post_status'] ?? '' ) ) {
 		return new WP_Error( 'mlsimport_post_date_missing', __( 'A scheduled post needs date: when it goes live, like 2026-11-03 09:00 (site time).', 'mlsimport' ) );
 	}
@@ -69,7 +72,7 @@ function mlsimport_mcp_post_fields( array $input ) {
 	$image_id = (int) ( $input['featured_image_id'] ?? 0 );
 	if ( $image_id > 0 && ! wp_attachment_is_image( $image_id ) ) {
 		/* translators: %d: the id sent */
-		return new WP_Error( 'mlsimport_media_not_image', sprintf( __( 'featured_image_id %d is not an image of the Media Library. list-media shows the images and their ids.', 'mlsimport' ), $image_id ) );
+		return new WP_Error( 'mlsimport_media_not_image', sprintf( __( 'featured_image_id %d is not an image of the Media Library. site-read (action list-media) shows the images and their ids.', 'mlsimport' ), $image_id ) );
 	}
 	if ( isset( $input['categories'] ) && is_array( $input['categories'] ) ) {
 		$fields['post_category'] = array();
@@ -77,7 +80,7 @@ function mlsimport_mcp_post_fields( array $input ) {
 			$term = mlsimport_mcp_category_find( (string) $name );
 			if ( ! $term ) {
 				/* translators: %s: the category as sent */
-				return new WP_Error( 'mlsimport_category_unknown', sprintf( __( 'There is no category "%s". list-categories shows the categories; create-category makes a new one.', 'mlsimport' ), (string) $name ) );
+				return new WP_Error( 'mlsimport_category_unknown', sprintf( __( 'There is no category "%s". site-read (action list-categories) shows the categories; content-change (action create-category) makes a new one.', 'mlsimport' ), (string) $name ) );
 			}
 			$fields['post_category'][] = (int) $term->term_id;
 		}

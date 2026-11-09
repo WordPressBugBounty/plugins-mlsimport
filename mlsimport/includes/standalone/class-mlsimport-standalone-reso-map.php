@@ -11,7 +11,8 @@
  *   content         the post body
  *   skip            never written
  *
- * Pure data + lookup. No WordPress, no DB.
+ * Routing consults the shared agent-only policy before any custom target filter.
+ * No DB access; WordPress filters are optional for isolated callers.
  *
  * @package Mlsimport
  */
@@ -19,6 +20,8 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+require_once dirname( __DIR__ ) . '/mlsimport-agent-only-fields.php';
 
 /**
  * Resolves a RESO field name to its standalone-mode write targets.
@@ -51,10 +54,17 @@ class Mlsimport_Standalone_Reso_Map {
 		'BathroomsTotalDecimal'          => array( 'column:bathrooms', 'meta:BathroomsTotalDecimal' ),
 		'BathroomsFull'                  => array( 'meta:BathroomsFull' ),
 		'BathroomsHalf'                  => array( 'meta:BathroomsHalf' ),
+		// Fallback source for the bathrooms column (#393). Stored under its own name
+		// so the reindex, which skips x_ passthrough meta, can rebuild from it.
+		'BathroomsTotalInteger'          => array( 'meta:BathroomsTotalInteger' ),
 
 		// Size / structure.
 		'LivingArea'                     => array( 'column:living_area', 'meta:LivingArea' ),
 		'LivingAreaUnits'                => array( 'meta:LivingAreaUnits' ),
+		// Fallback floor-area sources for living_area (#236). Stored under their own
+		// name so the reindex, which skips x_ passthrough meta, can rebuild from them.
+		'AboveGradeFinishedArea'         => array( 'meta:AboveGradeFinishedArea' ),
+		'BuildingAreaTotal'              => array( 'meta:BuildingAreaTotal' ),
 		'LotSizeSquareFeet'              => array( 'column:lot_size', 'meta:LotSizeSquareFeet' ),
 		'LotSizeAcres'                   => array( 'meta:LotSizeAcres' ),
 		'YearBuilt'                      => array( 'column:year_built', 'meta:YearBuilt' ),
@@ -112,8 +122,6 @@ class Mlsimport_Standalone_Reso_Map {
 
 		// Body / withheld.
 		'PublicRemarks'                  => array( 'content' ),
-		'PrivateRemarks'                 => array( 'skip' ),
-		'PrivateOfficeRemarks'           => array( 'skip' ),
 
 		// Amenity booleans -> mlsimport_feature term (label from help_functions.php 'insert').
 		'PoolPrivateYN'                  => array( 'feature:Private Pool' ),
@@ -145,6 +153,10 @@ class Mlsimport_Standalone_Reso_Map {
 	 * @return array List of target strings.
 	 */
 	public static function targets_for( string $field ): array {
+		// Suppress private fields before custom routing; only the policy filter opts in.
+		if ( in_array( $field, mlsimport_agent_only_fields(), true ) ) {
+			return array( 'skip' );
+		}
 		// Explicit mapping if the field is in the §9 map; else pass through to meta:x_<Field>.
 		$targets = self::MAP[ $field ] ?? array( 'meta:x_' . $field );
 

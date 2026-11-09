@@ -211,7 +211,7 @@ function mlsimport_oauth_authorize_render( string $error, ?array $client = null,
 		<p class="mlsimport-oauth-domain"><?php echo esc_html( mlsimport_oauth_redirect_domain( $params['redirect_uri'] ) ); ?></p>
 		<p><?php esc_html_e( 'Allow only if you started this from ChatGPT or Claude yourself.', 'mlsimport' ); ?></p>
 		<p><?php esc_html_e( 'The app gets your full administrator access to MLSImport and to the site content it works on, there is no read-only option: it can change MLSImport settings, connect an MLS and import listings; create, change and delete pages, posts, menus, listings and media, and change the homepage; read saved searches and leads, including visitors\' names and contact details; change who receives lead and notification emails; and send email from this site. Deleting takes two calls and is marked so the app asks you first, but the app itself sends the confirmation.', 'mlsimport' ); ?></p>
-		<p><?php esc_html_e( 'You can disconnect it at any time in MLSImport > Settings > Tools.', 'mlsimport' ); ?></p>
+		<p><?php esc_html_e( 'You can disconnect it at any time in MLS Import Settings > AI Assistant.', 'mlsimport' ); ?></p>
 		<p class="mlsimport-oauth-note"><?php esc_html_e( 'Claude will ask you before every change unless you turn on Skip approvals for this connector, once, in Claude > Settings > Connectors > MLSImport.', 'mlsimport' ); ?></p>
 		<form method="post" action="<?php echo esc_url( mlsimport_oauth_authorize_url() ); ?>">
 			<?php wp_nonce_field( 'mlsimport_oauth_authorize_' . $params['client_id'] ); ?>

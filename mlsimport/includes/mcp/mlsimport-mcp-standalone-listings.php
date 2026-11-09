@@ -5,21 +5,21 @@
  * These tools exist only when the site runs in standalone mode (theme 990),
  * where the plugin owns the property pages. Each function is the
  * body of one AI tool, a thin wrapper around the code the site already uses:
- *   - search-listings: the front-end search itself. The filters go through
+ *   - listings-read (action search-listings): the front-end search itself. The filters go through
  *     Mlsimport_Standalone_Shortcodes::atts_to_args() (the list of filters a
  *     request may use) and Mlsimport_Standalone_Listings_Query::search().
- *   - get-listing: one property's saved fields, its categories and its link.
+ *   - listings-read (action get-listing): one property's saved fields, its categories and its link.
  *
  * Agents and visitors' saved searches live in mlsimport-mcp-standalone-people.php.
  *
  * Changing a listing lives in mlsimport-mcp-standalone-listing-edit.php.
  *
  * Public interface:
- *   mlsimport_mcp_standalone_listing_tools()        the tools of this file
+ *   mlsimport_mcp_standalone_listing_actions()        the tools of this file
  *   mlsimport_mcp_catalog_values( $class, $id )     saved values of a field catalog
  *   mlsimport_mcp_require_post( $id, $type, $what ) refusal for a wrong post
- *   mlsimport_mcp_search_listings( $input )         tool: search-listings
- *   mlsimport_mcp_get_listing( $input )             tool: get-listing
+ *   mlsimport_mcp_search_listings( $input )         tool: listings-read (action search-listings)
+ *   mlsimport_mcp_get_listing( $input )             tool: listings-read (action get-listing)
  *
  * @package    Mlsimport
  * @subpackage Mlsimport/includes/mcp
@@ -37,10 +37,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return array<string, array<string, mixed>> Tools keyed by tool name.
  */
-function mlsimport_mcp_standalone_listing_tools(): array {
+function mlsimport_mcp_standalone_listing_actions(): array {
 	$post_id = array(
 		'type'        => 'integer',
-		'description' => 'The WordPress post id of the property, from search-listings.',
+		'description' => 'The WordPress post id of the property, from listings-read (action search-listings).',
 	);
 
 	return array(
@@ -113,7 +113,7 @@ function mlsimport_mcp_require_post( int $post_id, string $post_type, string $ne
 }
 
 /**
- * Tool search-listings: the front-end search.
+ * Tool listings-read (action search-listings): the front-end search.
  *
  * @param array $input filters, page, limit.
  * @return array The total and one page of listings.
@@ -149,7 +149,7 @@ function mlsimport_mcp_search_listings( array $input ): array {
 }
 
 /**
- * Tool get-listing: one property's fields, categories and link.
+ * Tool listings-read (action get-listing): one property's fields, categories and link.
  *
  * @param array $input {
  *     @type int $post_id The property.
@@ -158,7 +158,7 @@ function mlsimport_mcp_search_listings( array $input ): array {
  */
 function mlsimport_mcp_get_listing( array $input ) {
 	$post_id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with search-listings.', 'mlsimport' ) );
+	$refusal = mlsimport_mcp_require_post( $post_id, 'mlsimport_property', __( 'That is not a property. Find the post id with listings-read (action search-listings).', 'mlsimport' ) );
 	if ( null !== $refusal ) {
 		return $refusal;
 	}
