@@ -170,9 +170,15 @@ class Mlsimport_Standalone_Row {
 	 * relationships, the denormalized wp_term_taxonomy.count, and this table's row
 	 * are all orphaned. This does that cleanup with the same SQL-first approach:
 	 * capture the term links, delete them, recompute count for exactly those terms
-	 * (WP's default published-post semantics: publish + mlsimport_property), clear
-	 * the term cache so a persistent object cache stops serving the stale count,
-	 * then drop the listings row. Call it before the raw wp_posts delete.
+	 * (WP's default published-post semantics: publish + the post type of the
+	 * deleted listing), clear the term cache so a persistent object cache stops
+	 * serving the stale count, then drop the listings row. Call it before the raw
+	 * wp_posts delete.
+	 *
+	 * Both raw-delete paths call this on every site, not only in standalone mode,
+	 * so the recount uses the deleted post's own type (estate_property on
+	 * WpResidence, property on Houzez / Real Homes). Counting only
+	 * mlsimport_property set every term of a deleted theme listing to 0.
 	 *
 	 * @param int $post_id Post being deleted.
 	 * @return void
@@ -180,6 +186,11 @@ class Mlsimport_Standalone_Row {
 	public static function purge_post_relations( $post_id ): void {
 		global $wpdb;
 		$post_id = (int) $post_id;
+
+		// The type of the listing being deleted (the post row still exists here);
+		// the standalone type is the fallback when it cannot be read.
+		$post_type = get_post_type( $post_id );
+		$post_type = $post_type ? (string) $post_type : 'mlsimport_property';
 
 		// The terms this object is linked to, captured before we delete the links.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -205,8 +216,8 @@ class Mlsimport_Standalone_Row {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$wpdb->term_taxonomy} tt SET tt.count = ( SELECT COUNT(*) FROM {$wpdb->term_relationships} tr INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id WHERE tr.term_taxonomy_id = tt.term_taxonomy_id AND p.post_status = 'publish' AND p.post_type = 'mlsimport_property' ) WHERE tt.term_taxonomy_id IN ({$placeholders})",
-					$ttids
+					"UPDATE {$wpdb->term_taxonomy} tt SET tt.count = ( SELECT COUNT(*) FROM {$wpdb->term_relationships} tr INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id WHERE tr.term_taxonomy_id = tt.term_taxonomy_id AND p.post_status = 'publish' AND p.post_type = %s ) WHERE tt.term_taxonomy_id IN ({$placeholders})",
+					array_merge( array( $post_type ), $ttids )
 				)
 			);
 

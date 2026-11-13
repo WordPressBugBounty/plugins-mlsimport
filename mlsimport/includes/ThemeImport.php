@@ -778,9 +778,10 @@ public function mlsimportSaasPrepareToImportPerItem( $property, $itemIdArray, $t
 		'task_id'             => (int) ( $itemIdArray['item_id'] ?? 0 ),
 		'mls_id'              => (int) get_post_meta( (int) ( $itemIdArray['item_id'] ?? 0 ), 'mlsimport_item_mls_id', true ),
 		'source'              => (string) $tipImport,
-		'statuses'            => is_array( $mlsimportItemOptionData['mlsimport_item_standardstatus'] ?? null )
-			? $mlsimportItemOptionData['mlsimport_item_standardstatus']
-			: array(),
+		// Issue #412: read the saved status filter the way the task editor
+		// shows it ('' or an old plain-string value used to mean "import
+		// nothing, delete every stored listing").
+		'statuses'            => mlsimport_task_import_statuses( $mlsimportItemOptionData['mlsimport_item_standardstatus'] ?? null ),
 		'user_id'             => (int) ( $mlsimportItemOptionData['mlsimport_item_property_user'] ?? 0 ),
 		'assigned_agent_id'   => (int) ( $mlsimportItemOptionData['mlsimport_item_agent'] ?? 0 ),
 		'use_mls_agent'       => ! empty( $mlsimportItemOptionData['mlsimport_item_use_mls_agent'] ),

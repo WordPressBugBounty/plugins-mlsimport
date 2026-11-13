@@ -15,9 +15,11 @@
  *      mlsimport-mcp-adapter-copy.php. Composer's
  *      generated autoloader is never used at runtime.
  *   4. PHP cannot load two copies of the adapter. When another plugin loaded
- *      it first, theirs is used only when it is the minor version we tested;
- *      any other version, or one we cannot read, keeps the feature off (the
- *      Tools tab says why). A mismatched copy must never fatal a live site.
+ *      it first (Elementor 4.4.0 loads 0.7.1, Elementor 4.1-4.3 and the
+ *      WpResidence theme load 0.6.1), theirs is used only when it is a minor
+ *      version we tested (MLSIMPORT_MCP_ADAPTER_TESTED_MINORS); any other
+ *      version, or one we cannot read, keeps the feature off (the Tools tab
+ *      says why). A mismatched copy must never fatal a live site.
  *
  * Sign-in: ChatGPT and Claude web connect with "log in and Allow" (OAuth).
  * The plugin is its own sign-in provider (docs/adr/0019); that code lives in
@@ -54,8 +56,14 @@ require_once __DIR__ . '/mlsimport-mcp-adapter-copy.php';
 /** Option holding the Tools tab switch: 'yes' when AI assistant access is on. */
 define( 'MLSIMPORT_MCP_ENABLED_OPTION', 'mlsimport_mcp_enabled' );
 
-/** The MCP Adapter minor version this plugin was tested with (bundled: 0.6.1). */
-define( 'MLSIMPORT_MCP_ADAPTER_TESTED_MINOR', '0.6' );
+/**
+ * The MCP Adapter minor versions this plugin was tested with (bundled: 0.7.1).
+ *
+ * 0.7 is what Elementor 4.4.0 loads; 0.6 is still loaded by Elementor 4.1-4.3
+ * and the WpResidence theme (issue #411). A copy another plugin loaded is used
+ * only when it is one of these.
+ */
+define( 'MLSIMPORT_MCP_ADAPTER_TESTED_MINORS', array( '0.6', '0.7' ) );
 
 /**
  * Whether the Tools tab switch "AI assistant access" is on.
@@ -91,11 +99,14 @@ function mlsimport_mcp_adapter_decision( bool $enabled, bool $has_abilities, boo
 		return 'load_bundled';
 	}
 
-	// Step 4: another copy is loaded. Use it only when it is the tested minor
-	// version ("0.6." prefix, so 0.60.x does not pass as 0.6.x).
-	return 0 === strpos( $loaded_version, MLSIMPORT_MCP_ADAPTER_TESTED_MINOR . '.' )
-		? 'use_loaded'
-		: 'version_mismatch';
+	// Step 4: another copy is loaded. Use it only when it is a tested minor
+	// version ("0.7." prefix, so 0.70.x does not pass as 0.7.x).
+	foreach ( MLSIMPORT_MCP_ADAPTER_TESTED_MINORS as $minor ) {
+		if ( 0 === strpos( $loaded_version, $minor . '.' ) ) {
+			return 'use_loaded';
+		}
+	}
+	return 'version_mismatch';
 }
 
 /**
@@ -130,6 +141,7 @@ function mlsimport_mcp_endpoint_url(): string {
  * 3. Bundled copy: register the loader and turn off the adapter's generic
  *    default server (it would expose every public ability of the site).
  * 4. Load the tool files and register the tools and the server.
+ * 5. Start the adapter (our copy through its own WP\MCP\Plugin starter).
  *
  * @return void
  */
@@ -237,6 +249,14 @@ function mlsimport_mcp_boot(): void {
 	add_action( 'wp_abilities_api_init', 'mlsimport_mcp_register_abilities' );
 	add_action( 'mcp_adapter_init', 'mlsimport_mcp_create_server' );
 
+	// Step 5: start the adapter. Our bundled copy is started the way its own
+	// plugin file starts it (WP\MCP\Plugin defines WP_MCP_VERSION, then starts
+	// McpAdapter); started any other way, 0.7 logs a "loaded as a bundled
+	// dependency" deprecation notice on every request. A copy another plugin
+	// loaded is that plugin's to start, so only McpAdapter is asked for.
+	if ( 'load_bundled' === $state ) {
+		\WP\MCP\Plugin::instance();
+	}
 	\WP\MCP\Core\McpAdapter::instance();
 }
 

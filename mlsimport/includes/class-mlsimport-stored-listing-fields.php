@@ -90,8 +90,11 @@ final class Mlsimport_Stored_Listing_Fields {
 					$label = '';
 				}
 				$term  = trim( $label . ' ' . $value );
+				// Several fields can be mapped to the same taxonomy (View and
+				// WaterView, for example): every one adds its term. Assigning
+				// here kept only the last field's term.
 				if ( '' !== $term ) {
-					$result['taxonomies'][ $taxonomy ] = array( $term );
+					$result['taxonomies'][ $taxonomy ][] = $term;
 				}
 				continue;
 			}

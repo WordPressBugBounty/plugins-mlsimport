@@ -805,12 +805,19 @@ function mlsimport_property_field_label( string $field, array $labels ): string 
  * A field appears when it is ticked for import, not marked admin-only, and has
  * a value — the one rule that governs every section.
  *
+ * The field settings (ticked, admin-only, labels, order) are those of the
+ * listing's OWN MLS connection, read from the mlsimport_mls_id stamp every
+ * import writes on the listing. On a site with several connections each one
+ * has its own settings; using the current connection's settings for every
+ * listing could show a field that the listing's connection keeps admin-only.
+ * A listing with no stamp (0) falls back to the current connection.
+ *
  * @param int    $id      Property post ID.
  * @param string $section Section slug.
  * @return array<int,array{0:string,1:string}>
  */
 function mlsimport_property_section_fields( int $id, string $section ): array {
-	$options = mlsimport_active_field_configuration();
+	$options = mlsimport_active_field_configuration( false, (int) get_post_meta( $id, 'mlsimport_mls_id', true ) );
 	if ( ! is_array( $options ) || empty( $options['mls-fields'] ) || ! is_array( $options['mls-fields'] ) ) {
 		return array();
 	}

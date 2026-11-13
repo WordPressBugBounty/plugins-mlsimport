@@ -47,7 +47,10 @@ final class Mlsimport_Stored_Listing_Title {
 			'ListingKey'          => $property['ListingKey'] ?? '',
 			'ListingId'           => $property['adr_listingid'] ?? ( $property['ListingId'] ?? '' ),
 			'StateOrProvince'     => $extra['stateorprovince'] ?? '',
-			'PostalCode'          => $meta['property_zip'] ?? ( $meta['fave_property_zip'] ?? ( $meta['REAL_HOMES_property_zip'] ?? '' ) ),
+			// A theme site gets the zip under the theme's own key; in standalone
+			// mode it stays in extra_meta, so that is the last place to look
+			// (without it the token was always blank in standalone mode).
+			'PostalCode'          => $meta['property_zip'] ?? ( $meta['fave_property_zip'] ?? ( $meta['REAL_HOMES_property_zip'] ?? ( $extra['postalcode'] ?? '' ) ) ),
 			'StreetNumberNumeric' => $extra['streetnumbernumeric'] ?? '',
 			'StreetName'          => $extra['streetname'] ?? '',
 		);

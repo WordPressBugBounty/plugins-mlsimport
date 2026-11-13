@@ -1,8 +1,12 @@
 <?php
 /**
- * Pure resolver for the taxonomy that holds a listing's MLS status.
+ * Where a listing's MLS status is stored, and how to read it.
  *
- * No WordPress calls — safe to unit-test in isolation.
+ *   mlsimport_status_taxonomy()      pure: which taxonomy holds the status.
+ *   mlsimport_read_property_status() reads the stored status of one property
+ *                                    (taxonomy term, Real Homes meta, or the
+ *                                    saved listing details when the theme has
+ *                                    no status taxonomy, as on WpEstate).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -45,6 +49,14 @@ function mlsimport_status_taxonomy( $taxonomy_map, $default_taxonomy ) {
  * active theme's taxonomy returns '' and makes reconciliation delete every
  * listing it looks at.
  *
+ * Step by step:
+ * 1. Pick the status taxonomy from the property's post type (a StandardStatus
+ *    remap in the field mapping wins). Real Homes reads its meta and returns.
+ * 2. Return the first status term, normalized.
+ * 3. No term and the taxonomy is not registered on the site (WpEstate):
+ *    return the status saved with the listing details on the last write.
+ * 4. Otherwise the property carries no status: return ''.
+ *
  * @param int   $property_id  The property post.
  * @param mixed $taxonomy_map The mls-fields-map-taxonomy array (user remap of StandardStatus).
  * @return string Normalized status, or '' when the property carries none.
@@ -66,8 +78,18 @@ function mlsimport_read_property_status( $property_id, $taxonomy_map = array() )
 
 	// Read the status term(s) attached to the property in the resolved taxonomy.
 	$terms = get_the_terms( $property_id, $taxonomy );
-	// No terms (or an error) -> property carries no status.
 	if ( empty( $terms ) || ! is_array( $terms ) ) {
+		// WpEstate does not register property_status, so the status term is
+		// never stored there and reconciliation could not tell a protected
+		// listing from an unprotected one (it kept every vanished listing).
+		// When the taxonomy does not exist on the site, use the status the
+		// plugin saved with the listing details on its last write
+		// (already normalized; key Mlsimport_Listing_Event_Facts::META_KEY).
+		if ( ! taxonomy_exists( $taxonomy ) ) {
+			$facts = get_post_meta( $property_id, '_mlsimport_listing_facts', true );
+			return is_array( $facts ) ? (string) ( $facts['status'] ?? '' ) : '';
+		}
+		// The taxonomy exists and the property has no term -> no status.
 		return '';
 	}
 

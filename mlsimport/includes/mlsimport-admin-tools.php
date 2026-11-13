@@ -147,7 +147,11 @@ function mlsimport_tools_taxonomy_terms( string $taxonomy ): array {
 }
 
 /**
- * One page of the property ids that carry any of the chosen terms.
+ * One page of the imported property ids that carry any of the chosen terms.
+ *
+ * Only listings the plugin imported are matched (they carry the protected
+ * _mlsimport_listing_key meta). A listing added by hand is never deleted by
+ * the plugin, so it must not be counted or offered for deletion either.
  *
  * @param string   $taxonomy Taxonomy of the terms.
  * @param string[] $terms    Term slugs.
@@ -169,6 +173,14 @@ function mlsimport_tools_properties_by_term( string $taxonomy, array $terms, int
 					'terms'    => $terms,
 				),
 			),
+			// Imported listings only: the key exists and is not blank.
+			'meta_query'     => array(
+				array(
+					'key'     => '_mlsimport_listing_key',
+					'value'   => '',
+					'compare' => '!=',
+				),
+			),
 			'fields'         => 'ids',
 		)
 	);
@@ -186,10 +198,18 @@ function mlsimport_tools_properties_by_term( string $taxonomy, array $terms, int
  * gone but the browser saw an error and stopped. 5 keeps a request around a
  * minute on such a host, and a fast host simply makes a few more requests.
  *
+ * The call used to count every listing it asked to delete as deleted, also
+ * the ones the delete refuses (a listing added by hand). With more than five
+ * of those on a term, every call got the same five, deleted none and reported
+ * "not done": the caller repeated it forever.
+ *
  * Step by step:
- * 1. Query one page (5) of property ids matching the term selection.
- * 2. Delete each property in this batch via the theme importer's SQL delete.
- * 3. Compute how many still match after this batch; done when none remain.
+ * 1. Query one page (5) of imported property ids matching the term selection.
+ * 2. Delete each property in this batch via the theme importer's SQL delete,
+ *    and count the ones that are really gone.
+ * 3. Compute how many still match after this batch. Done when none remain,
+ *    or when this batch could delete nothing (repeating it would change
+ *    nothing).
  * 4. Update term counts only when all deletions are complete.
  *
  * @param string   $taxonomy Taxonomy of the terms.
@@ -206,12 +226,17 @@ function mlsimport_tools_delete_properties_batch( string $taxonomy, array $terms
 	// Step 2: delete this batch.
 	foreach ( $prop_selection->posts as $delete_id ) {
 		$mlsimport->admin->theme_importer->mlsimportSaasDeletePropertyViaMysql( $delete_id, ' delete from tools ' );
-		++$deleted;
+		// The raw delete bypasses the post cache, so drop the cached copy
+		// before checking that the post is really gone.
+		clean_post_cache( (int) $delete_id );
+		if ( null === get_post( (int) $delete_id ) ) {
+			++$deleted;
+		}
 	}
 
-	// Step 3: what is left.
+	// Step 3: what is left; a batch that deleted nothing ends the loop.
 	$remaining = $prop_selection->found_posts - $deleted;
-	$done      = ( $remaining <= 0 );
+	$done      = ( $remaining <= 0 || 0 === $deleted );
 
 	// Step 4: recount every taxonomy on the property post type in one pass.
 	if ( $done ) {

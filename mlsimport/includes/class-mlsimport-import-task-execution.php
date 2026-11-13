@@ -338,6 +338,9 @@ final class Mlsimport_Import_Task_Execution {
 		// Honor it before the first external request; during a listing save, the
 		// existing per-listing check lets that current save finish safely.
 		$stopped          = $this->environment->stop_requested( $run_id );
+		// Set when a listings request fails: pages were never seen, so the run
+		// did not walk its whole plan and the watermark must stay where it is.
+		$request_failed = false;
 		$chunk_started_at = $this->environment->now();
 		// The generation this worker was started for. A watchdog revival
 		// advances the stored generation, so an overtaken worker — presumed
@@ -351,7 +354,8 @@ final class Mlsimport_Import_Task_Execution {
 			try {
 				$response = $this->environment->fetch_listing_batch( $run, $handled, $batch_limit );
 			} catch ( Throwable $exception ) {
-				$error = '' !== $exception->getMessage() ? $exception->getMessage() : 'Listings request failed.';
+				$error          = '' !== $exception->getMessage() ? $exception->getMessage() : 'Listings request failed.';
+				$request_failed = true;
 				break;
 			}
 			$data        = isset( $response['data'] ) && is_array( $response['data'] ) ? $response['data'] : array();
@@ -359,7 +363,8 @@ final class Mlsimport_Import_Task_Execution {
 			// A failed response is a real error: continuing would silently
 			// leave a hole in the import.
 			if ( true !== ( $response['success'] ?? false ) ) {
-				$error = (string) ( $response['error'] ?? 'Listings request failed.' );
+				$error          = (string) ( $response['error'] ?? 'Listings request failed.' );
+				$request_failed = true;
 				break;
 			}
 
@@ -488,7 +493,17 @@ final class Mlsimport_Import_Task_Execution {
 		// completion" is exactly the right next window; and it is the manual run
 		// that makes a task cron-eligible, so it must seed the watermark the
 		// hourly sync requires (an automatic run refuses to start without one).
-		if ( 'completed' === $state ) {
+		//
+		// A run that walked its whole plan but could not save some listings
+		// advances it too. Holding the watermark for one listing that fails
+		// every hour froze it: each hourly sync asked for a longer window and
+		// re-fetched a growing backlog. The failed listings are still retried,
+		// because the watermark is always set two hours back. Two cases keep
+		// the watermark: a stopped or request-failed run (listings never
+		// seen), and a run where nothing could be saved at all (the site is
+		// the problem, not one listing).
+		$walked_plan = ! $stopped && ! $request_failed;
+		if ( 'completed' === $state || ( $walked_plan && $saved > 0 ) ) {
 			$this->environment->advance_last_successful_sync_time(
 				(int) $run['task_id'],
 				$this->environment->now()

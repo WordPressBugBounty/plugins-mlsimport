@@ -119,6 +119,7 @@ class HouzezClass {
 		}
 
 		$features = array();
+		$written  = array();
 		foreach ( (array) ( $context['fields'] ?? array() ) as $field ) {
 			// GitHub issue #286: the identity field is never projected as theme
 			// meta or a repeater row; its lowercased form collides with the
@@ -131,6 +132,7 @@ class HouzezClass {
 			}
 			if ( ! empty( $field['admin'] ) ) {
 				update_post_meta( $property_id, strtolower( (string) $field['label'] ), (string) $field['value'] );
+				$written[] = strtolower( (string) $field['label'] );
 				continue;
 			}
 			$features[] = array(
@@ -138,6 +140,11 @@ class HouzezClass {
 				'fave_additional_feature_value' => (string) $field['value'],
 			);
 		}
+		// The additional-features list is rebuilt on every write, so a removed
+		// field leaves it by itself. An admin-only field is its own meta row:
+		// one written by the previous import and not sent now was removed at
+		// the MLS and is deleted (includes/mlsimport-written-values.php).
+		mlsimport_clear_dropped_meta( $property_id, 'theme', $written );
 		update_post_meta( $property_id, 'additional_features', $features );
 		if ( empty( $context['is_new'] ) ) {
 			return true;
@@ -252,16 +259,27 @@ class HouzezClass {
 	/**
 	 * Filter image_downsize to return remote image data instead of local file paths.
 	 *
-	 * This enables WordPress functions like wp_get_attachment_image() to work
-	 * with remote images by returning a URL and fake dimensions.
+	 * An MLS photo is a remote file: WordPress has no local copy and no stored
+	 * sizes for it. This lets wp_get_attachment_image() and friends still work,
+	 * by answering with the remote URL and the size that was asked for.
 	 *
-	 * @param bool|array $out  Whether to short-circuit the image downsize. Default false.
-	 * @param int        $id   Attachment ID.
-	 * @param string|array $size Requested image size.
+	 * Issue #413: this used to answer 150 x 150 for every size. Houzez 4.4.4
+	 * draws the first photo of a property card at the reported width, so the
+	 * photo was 150 pixels wide in the middle of the card.
+	 *
+	 * Step by step:
+	 * 1. Leave every attachment that is not an MLS photo to WordPress.
+	 * 2. Find the remote URL (the guid, else the saved external URL).
+	 * 3. Report the width and height of the requested size (see
+	 *    requested_image_size()); the file itself is always the full MLS photo.
+	 *
+	 * @param bool|array   $out  Whether to short-circuit the image downsize. Default false.
+	 * @param int          $id   Attachment ID.
+	 * @param string|array $size Requested image size: a registered name or array( width, height ).
 	 * @return array|false Array of image data (URL, width, height, crop) or false to fall back.
 	 */
 	public function override_image_downsize( $out, $id, $size ) {
-		// Only override for MLS-imported attachments
+		// Step 1: only MLS-imported attachments.
 		if ( intval( get_post_meta( $id, 'is_mlsimport', true ) ) !== 1 ) {
 			return false;
 		}
@@ -271,7 +289,7 @@ class HouzezClass {
 			return false;
 		}
 
-		// Determine the remote image URL
+		// Step 2: the remote image URL.
 		$url = filter_var( $attachment->guid, FILTER_VALIDATE_URL )
 			? $attachment->guid
 			: get_post_meta( $id, 'houzez_external_url', true );
@@ -280,10 +298,39 @@ class HouzezClass {
 			return false;
 		}
 
-		
+		// Step 3: the remote URL at the size that was asked for.
+		list( $width, $height ) = $this->requested_image_size( $size );
+		return [ $url, $width, $height, false ];
+	}
 
-		// Return URL with fake dimensions (used for thumbnail display)
-		return [ $url, 150, 150, false ];
+	/**
+	 * The width and height of a requested image size.
+	 *
+	 * Step by step:
+	 * 1. A size given in pixels, array( width, height ), is used as it is.
+	 * 2. A registered size name (thumbnail, a Houzez card size ...) gives the
+	 *    width and height it was registered with.
+	 * 3. Anything else ('full', an unknown name) gives 0 x 0: the real size of
+	 *    a remote photo is not known, and with 0 WordPress prints no width or
+	 *    height on the image, so the theme's own CSS decides.
+	 *
+	 * @param string|array $size Requested image size.
+	 * @return int[] array( width, height ).
+	 */
+	private function requested_image_size( $size ): array {
+		// Step 1: a size in pixels.
+		if ( is_array( $size ) ) {
+			return [ (int) ( $size[0] ?? 0 ), (int) ( $size[1] ?? 0 ) ];
+		}
+
+		// Step 2: a registered size name.
+		$registered = wp_get_registered_image_subsizes();
+		if ( isset( $registered[ $size ] ) ) {
+			return [ (int) $registered[ $size ]['width'], (int) $registered[ $size ]['height'] ];
+		}
+
+		// Step 3: unknown.
+		return [ 0, 0 ];
 	}
 
 

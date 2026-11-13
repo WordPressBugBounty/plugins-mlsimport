@@ -93,3 +93,59 @@ function mlsimport_cron_task_order( array $tasks ): array {
 function mlsimport_cron_task_queue_key( string $watermark, string $last_attempt ): string {
 	return strcmp( $last_attempt, $watermark ) > 0 ? $last_attempt : $watermark;
 }
+
+/**
+ * The ids of every Import Task that has hourly auto-sync switched on.
+ *
+ * Unlike the functions above, this one reads WordPress (get_posts). It lives
+ * here because it is the first step of the same hourly run.
+ *
+ * Tasks of any post status are returned: a Draft task imports by design.
+ *
+ * The hourly run used to build this list inline with two variables that were
+ * never set (page size and page number). It still worked, because WordPress
+ * fell back to its defaults, but it raised PHP warnings on every run and read
+ * the first page twice.
+ *
+ * Step by step:
+ * 1. Ask for one page of 100 task ids (ids only, no post objects).
+ * 2. Add them to the list and move to the next page.
+ * 3. Stop at the first empty page.
+ *
+ * @return int[] Import Task ids, each once.
+ */
+function mlsimport_cron_enabled_task_ids(): array {
+	$task_ids = array();
+	$paged    = 1;
+
+	do {
+		// Step 1: one page of ids; no_found_rows skips the total count query.
+		$page_ids = get_posts(
+			array(
+				'post_type'      => 'mlsimport_item',
+				'post_status'    => 'any',
+				'posts_per_page' => 100,
+				'paged'          => $paged,
+				'fields'         => 'ids',
+				'meta_query'     => array(
+					array(
+						'key'     => 'mlsimport_item_stat_cron',
+						'value'   => 1,
+						'compare' => '=',
+					),
+				),
+				'no_found_rows'  => true,
+			)
+		);
+
+		// Step 2: keep them and move on.
+		foreach ( $page_ids as $task_id ) {
+			$task_ids[] = (int) $task_id;
+		}
+		++$paged;
+
+		// Step 3: an empty page ends the list.
+	} while ( ! empty( $page_ids ) );
+
+	return $task_ids;
+}

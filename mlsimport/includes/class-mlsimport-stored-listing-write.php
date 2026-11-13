@@ -185,6 +185,20 @@ final class Mlsimport_Stored_Listing_Write {
 			);
 		}
 
+		// A record that arrives with no status says nothing about the listing:
+		// it is neither created nor deleted. Before this, the empty status was
+		// simply "not in the task's list", so the stored listing was deleted.
+		// Reconciliation follows the same rule: an unreadable status never
+		// deletes.
+		if ( '' === $status ) {
+			return array(
+				'outcome'    => 'skipped',
+				'listing_id' => null === $existing ? 0 : (int) ( $existing['id'] ?? 0 ),
+				'warnings'   => array(),
+				'error'      => '',
+			);
+		}
+
 		if ( ! in_array( $status, $statuses, true ) ) {
 			// Excluded data never creates a local post. When a Managed Listing
 			// already exists, deletion is the complete write: returning here keeps
@@ -215,6 +229,23 @@ final class Mlsimport_Stored_Listing_Write {
 			}
 
 			$listing_id = (int) ( $existing['id'] ?? 0 );
+
+			// Issue #412: an Import Task removes only the listings it created.
+			// Two tasks on the same MLS can receive the same listing; when the
+			// other task's filters exclude it, that task must not delete what
+			// this one stored (it was deleting it every hour). The owner is the
+			// task id saved at creation (MLSimport_item_inserted); 0 means the
+			// owner is unknown (older listing), which keeps the old behavior.
+			$owner_task_id = (int) ( $existing['owner_task_id'] ?? 0 );
+			if ( $owner_task_id > 0 && $owner_task_id !== (int) ( $settings['task_id'] ?? 0 ) ) {
+				return array(
+					'outcome'    => 'skipped',
+					'listing_id' => $listing_id,
+					'warnings'   => array(),
+					'error'      => '',
+				);
+			}
+
 			if ( $this->environment->delete_listing( $existing ) ) {
 				// A Removal (CONTEXT.md): the MLS still lists the property under
 				// the incoming status; only this Import Task stopped importing it.

@@ -95,6 +95,7 @@ class EstateClass {
 	 * @return bool Whether the theme projection completed.
 	 */
 	public function write_theme_projection( int $property_id, array $property, array $context ): bool {
+		$written = array();
 		foreach ( (array) ( $context['fields'] ?? array() ) as $field ) {
 			// GitHub issue #286: the identity field is never projected as theme
 			// meta — its lowercased row is the same case-insensitive meta row as
@@ -103,7 +104,11 @@ class EstateClass {
 				continue;
 			}
 			update_post_meta( $property_id, strtolower( (string) $field['field'] ), (string) $field['value'] );
+			$written[] = strtolower( (string) $field['field'] );
 		}
+		// A custom field written by the previous import and not sent now was
+		// removed at the MLS: delete it (includes/mlsimport-written-values.php).
+		mlsimport_clear_dropped_meta( $property_id, 'theme', $written );
 		$this->write_property_features( $property_id, $property );
 		if ( empty( $context['is_new'] ) ) {
 			return true;

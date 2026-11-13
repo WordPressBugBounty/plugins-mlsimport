@@ -118,6 +118,7 @@ class RealHomesClass {
 		}
 
 		$details = array();
+		$written = array();
 		foreach ( (array) ( $context['fields'] ?? array() ) as $field ) {
 			// GitHub issue #286: the identity field is never projected as theme
 			// meta or an additional-details row; its lowercased form collides
@@ -130,10 +131,16 @@ class RealHomesClass {
 			}
 			if ( ! empty( $field['admin'] ) ) {
 				update_post_meta( $property_id, strtolower( (string) $field['label'] ), (string) $field['value'] );
+				$written[] = strtolower( (string) $field['label'] );
 				continue;
 			}
 			$details[ (string) $field['label'] ] = (string) $field['value'];
 		}
+		// The additional-details list is rebuilt on every write, so a removed
+		// field leaves it by itself. An admin-only field is its own meta row:
+		// one written by the previous import and not sent now was removed at
+		// the MLS and is deleted (includes/mlsimport-written-values.php).
+		mlsimport_clear_dropped_meta( $property_id, 'theme', $written );
 		update_post_meta( $property_id, 'REAL_HOMES_additional_details', $details );
 		update_post_meta( $property_id, 'REAL_HOMES_additional_details_list', $details );
 		if ( empty( $context['is_new'] ) ) {

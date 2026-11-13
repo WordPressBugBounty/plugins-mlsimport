@@ -101,6 +101,9 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 			'content'                => (string) $post->post_content,
 			'modification_timestamp' => $modification,
 			'config_version'         => (string) get_post_meta( $listing_id, 'mlsimport_stored_write_config_version', true ),
+			// Issue #412: the Import Task that created this listing (0 = unknown),
+			// so a task deletes only its own listings.
+			'owner_task_id'          => (int) get_post_meta( $listing_id, 'MLSimport_item_inserted', true ),
 		);
 	}
 
@@ -213,9 +216,10 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 	 *
 	 * @param int                  $listing_id Managed Listing post ID.
 	 * @param array<string, mixed> $property   Incoming raw property.
-	 * @return void
+	 * @return string[] The meta keys written (the full write records them so a
+	 *                  key the MLS stops sending can be cleared).
 	 */
-	public function reassert_meta( int $listing_id, array $property ): void {
+	public function reassert_meta( int $listing_id, array $property ): array {
 		$meta = is_array( $property['meta'] ?? null ) ? $property['meta'] : array();
 		// On a theme site the SaaS moves BathroomsTotalInteger out of extra_meta and
 		// into the theme's own key, so a feed that sends no other bathroom field
@@ -266,6 +270,7 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 			}
 			$this->write_meta_row( $listing_id, (string) $key, $value );
 		}
+		return array_map( 'strval', array_keys( $meta ) );
 	}
 
 	/**
@@ -311,6 +316,14 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 	/**
 	 * Persist normalized core meta, mapped fields, taxonomies, title, and versions.
 	 *
+	 * Step by step:
+	 * 1. Write the SaaS theme meta block and the mapped custom meta keys.
+	 * 2. Delete the meta keys written by the previous write and not by this one:
+	 *    the MLS removed those values (see includes/mlsimport-written-values.php).
+	 * 3. Replace the terms of every taxonomy that arrived.
+	 * 4. Empty the taxonomies filled by the previous write and not by this one.
+	 * 5. Write the title, the MLS connection stamp and the version values.
+	 *
 	 * @param int                  $listing_id Managed Listing post ID.
 	 * @param array<string, mixed> $property   Incoming raw property.
 	 * @param array<string, mixed> $projection Shared Field Configuration projection.
@@ -318,11 +331,16 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 	 * @return bool Whether all required WordPress operations succeeded.
 	 */
 	public function write_required_data( int $listing_id, array $property, array $projection, array $settings ): bool {
-		$this->reassert_meta( $listing_id, $property );
+		// Step 1: theme meta block, then the mapped custom meta keys.
+		$meta_keys = $this->reassert_meta( $listing_id, $property );
 		foreach ( (array) ( $projection['post_meta'] ?? array() ) as $key => $value ) {
 			update_post_meta( $listing_id, (string) $key, (string) $value );
+			$meta_keys[] = (string) $key;
 		}
+		// Step 2: clear the meta keys the MLS stopped sending.
+		mlsimport_clear_dropped_meta( $listing_id, 'core', $meta_keys );
 
+		// Step 3: the taxonomies that arrived (SaaS block + mapped fields).
 		$taxonomies = is_array( $property['taxonomies'] ?? null ) ? $property['taxonomies'] : array();
 		foreach ( (array) ( $projection['taxonomies'] ?? array() ) as $taxonomy => $terms ) {
 			$taxonomies[ $taxonomy ] = array_values( array_unique( array_merge( (array) ( $taxonomies[ $taxonomy ] ?? array() ), (array) $terms ) ) );
@@ -333,6 +351,10 @@ final class Mlsimport_Stored_Listing_WordPress_Environment {
 				return false;
 			}
 		}
+		// Step 4: empty the taxonomies the MLS stopped sending.
+		mlsimport_clear_dropped_terms( $listing_id, 'core', array_keys( $taxonomies ) );
+
+		// Step 5: title, connection stamp and versions.
 
 		$title = $this->title->build( (string) ( $settings['title_format'] ?? '' ), $property );
 		$title_result = wp_update_post(

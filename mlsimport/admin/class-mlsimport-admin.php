@@ -2099,18 +2099,19 @@ class Mlsimport_Admin {
 			// provider is asked directly; an MLS that cannot filter ListPrice
 			// (MLS Grid) gets no price inputs and its adapter drops the range.
 			if ( $this->mlsimport_task_provider( (int) $mlsimportMlsId )->price_filter_supported() ) :
-				$mlsimportItemMinPrice = floatval(get_post_meta($postId, 'mlsimport_item_min_price', true));
-				$mlsimportItemMaxPrice = floatval(get_post_meta($postId, 'mlsimport_item_max_price', true));
-				if (0 === intval($mlsimportItemMaxPrice)) {
-					$mlsimportItemMaxPrice = 10000000;
-				}
+					// The inputs show the range that is really sent to the MLS:
+					// blank when there is no price limit (nothing is pre-filled,
+					// so an untouched task has no hidden 10,000,000 cap).
+					$mlsimportPriceFields  = mlsimport_task_price_fields( (int) $postId );
+					$mlsimportItemMinPrice = $mlsimportPriceFields['min'];
+					$mlsimportItemMaxPrice = $mlsimportPriceFields['max'];
 			?>
 			<fieldset class="mlsimport-fieldset">
 				<label class="mlsimport-label">
 					<?php esc_html_e('Price Between', 'mlsimport'); ?>
 				</label>
-				<input type="text" class="mlsimport-select mlsimport-input mlsimport-2025-input  " id="mlsimport_item_min_price" name="mlsimport_item_min_price" value="<?php echo esc_attr($mlsimportItemMinPrice); ?>"> and
-				<input type="text" class="mlsimport-select mlsimport-input mlsimport-2025-input " id="mlsimport_item_max_price" name="mlsimport_item_max_price" value="<?php echo esc_attr($mlsimportItemMaxPrice); ?>">
+				<input type="text" class="mlsimport-select mlsimport-input mlsimport-2025-input  " id="mlsimport_item_min_price" name="mlsimport_item_min_price" value="<?php echo esc_attr($mlsimportItemMinPrice); ?>" placeholder="<?php esc_attr_e('no minimum', 'mlsimport'); ?>"> and
+				<input type="text" class="mlsimport-select mlsimport-input mlsimport-2025-input " id="mlsimport_item_max_price" name="mlsimport_item_max_price" value="<?php echo esc_attr($mlsimportItemMaxPrice); ?>" placeholder="<?php esc_attr_e('no maximum', 'mlsimport'); ?>">
 			</fieldset>
 			<?php endif; ?>
 
@@ -2402,8 +2403,10 @@ class Mlsimport_Admin {
 		// This task now holds the slot: that is an attempt, whatever happens
 		// next. The stamp is the hourly queue's second key (issue #330), so a
 		// task that eats its hour goes to the back of the line even when the
-		// run never completes and the success watermark never moves.
-		update_post_meta( $item_id, 'mlsimport_last_attempt', wp_date( 'Y-m-d\TH:i' ) );
+		// run never completes and the success watermark never moves. Written
+		// in UTC like the success watermark: the queue compares the two as
+		// plain strings, so they must share one clock.
+		update_post_meta( $item_id, 'mlsimport_last_attempt', gmdate( 'Y-m-d\TH:i' ) );
 
 		// Same rules as the manual worker: a large hourly sync must not be
 		// killed by the web/cron request time limit mid-run, and term counts
@@ -2655,14 +2658,13 @@ public function mlsimport_saas_start_doing_reconciliation() {
 			$values['skip'] = intval( $skip );
 		}
 
-		// // add price
-		// Price range (only when both bounds are set).
-		$mlsimport_item_min_price = get_post_meta( $item_id, 'mlsimport_item_min_price', true );
-		$mlsimport_item_max_price = get_post_meta( $item_id, 'mlsimport_item_max_price', true );
-		if ( '' !==  $mlsimport_item_min_price  && '' !== $mlsimport_item_max_price  ) {
-			$values['list_price_min'] = floatval( $mlsimport_item_min_price );
-			$values['list_price_max'] = floatval( $mlsimport_item_max_price );
-		}
+		// Price range: only a range the user really set is sent. A blank range
+		// and the pre-filled 0 to 10,000,000 add nothing (no price limit); see
+		// mlsimport_task_price_range() for the full rule.
+		$values += mlsimport_task_price_range(
+			get_post_meta( $item_id, 'mlsimport_item_min_price', true ),
+			get_post_meta( $item_id, 'mlsimport_item_max_price', true )
+		);
 
 		// add city
 		$values = $this->mls_import_return_multiple_param_value( 'city', $item_id, 'city', $values );
@@ -2799,44 +2801,22 @@ public function mlsimport_saas_start_doing_reconciliation() {
 
 		$value = get_post_meta( $post_id, $name, true );
 
-		// add extra county - should be moved into function if pass tests
-		if ( 'countyorparish' === $key  ) {
-			$extracounty_values = get_post_meta( $post_id, 'mlsimport_item_extracounty', true );
-
-			if ( '' !== $extracounty_values ) {
-				$extracounty_array = explode( ',', $extracounty_values );
-
+		// City and county also accept names typed by hand ("extra" fields,
+		// comma separated). The typed names are cleaned by
+		// mlsimport_task_extra_values() - "Miami, Tampa" is two names without
+		// spaces - and added after the selected ones.
+		$extra_keys = array(
+			'countyorparish' => 'mlsimport_item_extracounty',
+			'city'           => 'mlsimport_item_extracity',
+		);
+		if ( isset( $extra_keys[ $key ] ) ) {
+			$extra_values = mlsimport_task_extra_values( get_post_meta( $post_id, $extra_keys[ $key ], true ) );
+			if ( ! empty( $extra_values ) ) {
+				// The selected value can be '' (nothing), one name, or a list.
 				if ( ! is_array( $value ) ) {
-					if ( '' ===  $value  ) {
-						$value = array();
-					} else {
-						$value = array( $value );
-					}
+					$value = '' === $value ? array() : array( $value );
 				}
-
-				foreach ( $extracounty_array as $extra ) {
-					$value[] = $extra;
-				}
-			}
-		}
-
-		// add extra city - should be moved into function if pass tests
-		if ( 'city' ===  $key  ) {
-			$extracity_values = get_post_meta( $post_id, 'mlsimport_item_extracity', true );
-			if ( '' !==  $extracity_values  ) {
-				$extracity_array = explode( ',', $extracity_values );
-
-				if ( ! is_array( $value ) ) {
-					if ('' ===  $value  ) {
-						$value = array();
-					} else {
-						$value = array( $value );
-					}
-				}
-
-				foreach ( $extracity_array as $extra ) {
-					$value[] = $extra;
-				}
+				$value = array_merge( $value, $extra_values );
 			}
 		}
 

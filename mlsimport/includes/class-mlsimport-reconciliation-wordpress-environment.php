@@ -4,7 +4,8 @@
  *
  * The policy and run sequence live in Mlsimport_Reconciliation. This adapter
  * contains the system-boundary work that policy needs: the singleton option
- * lock, import/sync activity detection, SaaS snapshot callback, batched SQL
+ * lock (with a six-hour age limit, so a killed run cannot block later runs),
+ * import/sync activity detection (the import slot, not task meta), SaaS snapshot callback, batched SQL
  * reads of Managed Listings, raw-SQL deletion cleanup, activity recording, and
  * deduplicated WordPress retry scheduling.
  *
@@ -34,6 +35,12 @@ require_once __DIR__ . '/class-mlsimport-reconciliation.php';
  */
 final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_Reconciliation_Environment {
 	private const LOCK_OPTION = 'mlsimport_reconciliation_running';
+
+	/**
+	 * Seconds after which a lock is treated as left behind by a killed run.
+	 * A real run finishes within one PHP request, far below six hours.
+	 */
+	private const LOCK_MAX_AGE = 21600;
 	private const RETRY_HOOK  = 'mlsimport_reconciliation_retry_event';
 	private const READ_BATCH  = 1000;
 
@@ -71,9 +78,26 @@ final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_
 	}
 
 	/**
-	 * Atomically claim the singleton run lock with add_option().
+	 * Atomically claim the singleton run lock.
 	 *
-	 * @return bool True only for the process that created the option.
+	 * The lock is one option row holding array( 'token', 'claimed_at' ).
+	 *
+	 * Step by step:
+	 * 1. Try to create the row. The unique key on option_name lets exactly one
+	 *    request succeed.
+	 * 2. The row already exists: read it. A lock claimed less than
+	 *    LOCK_MAX_AGE ago belongs to a run that may still be working, so this
+	 *    request is refused.
+	 * 3. Anything else is a lock left behind by a run that was killed (a PHP
+	 *    fatal or a host timeout skips the release). That includes a lock in
+	 *    the old format, a plain token with no time. Remove it and try to
+	 *    create the row once more; when two requests do this together, the
+	 *    unique key still lets only one of them win.
+	 *
+	 * Before this rule the lock had no age: one killed run made every later
+	 * run answer "already running" until the plugin was deactivated.
+	 *
+	 * @return bool True only for the process that created the row.
 	 */
 	public function acquire_lock(): bool {
 		// Connection-scoped sub-run (#279): the per-connection loop already
@@ -82,8 +106,23 @@ final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_
 			return true;
 		}
 
+		// Step 1: the normal case, the lock is free.
 		$this->lock_token = wp_generate_uuid4();
-		if ( add_option( self::LOCK_OPTION, $this->lock_token, '', false ) ) {
+		if ( $this->insert_lock() ) {
+			return true;
+		}
+
+		// Step 2: a recent lock is respected.
+		$current    = $this->read_lock();
+		$claimed_at = is_array( $current ) ? (int) ( $current['claimed_at'] ?? 0 ) : 0;
+		if ( $claimed_at > time() - self::LOCK_MAX_AGE ) {
+			$this->lock_token = '';
+			return false;
+		}
+
+		// Step 3: take over the abandoned lock.
+		$this->delete_lock();
+		if ( $this->insert_lock() ) {
 			return true;
 		}
 
@@ -103,41 +142,93 @@ final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_
 			return;
 		}
 
-		if ( '' !== $this->lock_token && get_option( self::LOCK_OPTION ) === $this->lock_token ) {
-			delete_option( self::LOCK_OPTION );
+		$current = $this->read_lock();
+		if ( '' !== $this->lock_token && is_array( $current ) && ( $current['token'] ?? '' ) === $this->lock_token ) {
+			$this->delete_lock();
 		}
 		$this->lock_token = '';
 	}
 
 	/**
-	 * Detect the existing hourly-sync lock or any manual import still started.
+	 * Create the lock row for this instance's token, if no row exists.
+	 *
+	 * The row is written and read straight in the database, like the import
+	 * slot: on a site with a persistent object cache, get_option() and
+	 * add_option() can answer from a stale "missing options" list.
+	 *
+	 * @return bool Whether this request created the row.
+	 */
+	private function insert_lock(): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+				self::LOCK_OPTION,
+				maybe_serialize(
+					array(
+						'token'      => $this->lock_token,
+						'claimed_at' => time(),
+					)
+				)
+			)
+		);
+		wp_cache_delete( self::LOCK_OPTION, 'options' );
+		return 1 === $inserted;
+	}
+
+	/**
+	 * Read the stored lock value straight from the database.
+	 *
+	 * @return mixed The stored value (an array for a current-format lock, a
+	 *               string for an old-format one), or null when no lock exists.
+	 */
+	private function read_lock() {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$raw = $wpdb->get_var(
+			$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", self::LOCK_OPTION )
+		);
+		return null === $raw ? null : maybe_unserialize( $raw );
+	}
+
+	/**
+	 * Remove the lock row and its cached copy.
+	 *
+	 * @return void
+	 */
+	private function delete_lock(): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->delete( $wpdb->options, array( 'option_name' => self::LOCK_OPTION ), array( '%s' ) );
+		wp_cache_delete( self::LOCK_OPTION, 'options' );
+	}
+
+	/**
+	 * Detect an hourly sync or an Import Run that is running right now.
+	 *
+	 * Step by step:
+	 * 1. The hourly sync marks its own loop with a 15-minute transient.
+	 * 2. Every Import Run, manual or automatic, holds the one site-wide import
+	 *    slot from its start until it completes, fails or is stopped. The
+	 *    hourly watchdog fails a run whose worker died, which frees the slot.
+	 *
+	 * The task meta mlsimport_spawn_status is NOT read here. It stays 'started'
+	 * forever on a task whose first manual import was stopped or failed, so one
+	 * abandoned task used to postpone reconciliation for the whole site, every
+	 * hour, and sold listings were never removed.
 	 *
 	 * @return bool True when reconciliation must postpone.
 	 */
 	public function import_or_sync_is_active(): bool {
+		// Step 1: the hourly sync loop is running.
 		if ( get_transient( 'mlsimport_cron_running' ) ) {
 			return true;
 		}
 
-		global $wpdb;
-		// Intentional uncached lock-state read at the infrastructure boundary.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$active_import = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT posts.ID
-				 FROM {$wpdb->posts} posts
-				 INNER JOIN {$wpdb->postmeta} state
-				    ON posts.ID = state.post_id AND state.meta_key = %s
-				 WHERE posts.post_type = 'mlsimport_item'
-				   AND posts.post_status != 'trash'
-				   AND state.meta_value = %s
-				 LIMIT 1",
-				'mlsimport_spawn_status',
-				'started'
-			)
-		);
-
-		return ! empty( $active_import );
+		// Step 2: an Import Run holds the import slot (read straight from the
+		// database, the only reliable read of that row).
+		return array() !== Mlsimport_Import_Task_Execution_WordPress_Environment::read_lock();
 	}
 
 	/**

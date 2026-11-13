@@ -4,7 +4,7 @@ Tags: idx, idx-plugin, mls, real-estate, wordpress-idx
 Requires at least: 5.2
 Tested up to: 7.1.1
 Requires PHP: 8.0
-Stable tag: 7.2.7
+Stable tag: 7.2.8
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -178,6 +178,25 @@ In standalone (theme-agnostic) mode, the plugin renders its own search, cards, h
 See `docs/standalone-hooks-guide.md` for the detailed guide (a worked example for every hook), `docs/standalone-hooks.md` for the at-a-glance signature tables, `includes/standalone/mlsimport-hooks.php` for the canonical machine-readable list, and `docs/adr/0006-standalone-hook-conventions.md` for the naming/argument conventions. Themes override templates by copying them into a `mlsimport/` sub-directory (the WooCommerce pattern).
 
 == Changelog ==
+= 7.2.8 =
+* Fixed: on Houzez 4.4.4, MLS photos showed as small thumbnails on the property cards. They fill the card again.
+* Fixed: the AI assistant connection works again on sites running Elementor 4.4.0.
+* Fixed: with two import tasks on the same MLS, one task could delete the listings the other task imported. A task now removes only the listings it created.
+* Fixed: an import task saved with no status selected by an older version could delete listings. It now imports Active listings, as the task editor shows.
+* Fixed: the hourly sync found no changes on sites in a timezone three or more hours ahead of UTC. If your site is in such a timezone, run one manual import on each task after updating, to pick up the changes that were missed.
+* Fixed: one listing that failed on every sync could stop a task from ever moving forward.
+* Fixed: extra cities and counties typed with a space after the comma ("Miami, Tampa") are all imported now, not only the first.
+* Fixed: price range of an import task. An untouched range no longer hides listings above 10,000,000, a cleared range stays cleared, and "1,000,000" is read as one million.
+* Fixed: a value removed at the MLS (an open house, a virtual tour link, a feature) is now removed from the listing on the next update. This applies to values imported after this update.
+* Fixed: when two MLS fields are mapped to the same category, both values are saved.
+* Fixed: category counts no longer drop to zero after the daily clean-up deletes a listing on WpResidence, Houzez and Real Homes sites.
+* Fixed: the daily clean-up of removed listings could stay blocked by an import task that was stopped or never finished, or after a server error.
+* Fixed: on WpEstate, the daily clean-up kept every listing that left the MLS. It now removes them, for listings imported or updated by a recent version of the plugin.
+* Fixed: a listing update that arrives without a status no longer deletes the listing.
+* Fixed: Tools, "delete properties by category" could run without ending when the category held listings added by hand. It now counts and deletes imported listings only.
+* Fixed: with several MLS connections in standalone mode, a property page uses the field settings of its own MLS connection.
+* Fixed: the {PostalCode} title token was empty in standalone mode.
+* Fixed: PHP warnings from the hourly sync and from the Agents and Offices addon on Houzez.
 = 7.2.7 =
 * New: Standalone category archives show the category image as a hero background with its title, followed by the HTML description (or regular description) and listings.
 * Privacy: Private agent-only MLS fields are excluded from field selection, extra-field imports and standalone public details by default. Public agent contact fields remain available; existing third-party theme values are not deleted.

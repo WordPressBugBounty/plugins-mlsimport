@@ -287,7 +287,14 @@ function mlsimport_update_custom_fields() {
     // Houzez (992): add the fields to the current property's additional_features.
     } else if ($theme_id === 992) {
         // Update additional features meta for properties
+        // This runs on admin_init, on every admin page. Most of them have no
+        // current post (dashboard, settings, lists): reading $post->ID there
+        // raised a PHP warning and then wrote the meta on post 0. Without a
+        // current post there is nothing to add the two fields to.
         global $post;
+        if (!is_object($post) || empty($post->ID)) {
+            return;
+        }
         $property_id = $post->ID;
         $extra_fields = get_post_meta($property_id, 'additional_features', true);
 

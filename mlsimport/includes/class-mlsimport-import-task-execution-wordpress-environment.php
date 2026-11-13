@@ -554,9 +554,25 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 		return array( 'success' => true, 'found' => max( 0, (int) $response['results'] ) );
 	}
 
-	/** {@inheritDoc} */
+	/**
+	 * Save the task's "changed since" time for the next hourly sync.
+	 *
+	 * The time is written in UTC because every MLS request reads it as UTC
+	 * (ResoBase::format_utc_timestamp and the SaaS). It used to be written in
+	 * the site's local time: on a site at UTC+3 the saved value was one hour
+	 * in the future, so the hourly sync asked for "changed since the future"
+	 * and found nothing.
+	 *
+	 * Step by step:
+	 * 1. Go back two hours from the completion time, the safety overlap.
+	 * 2. Format it in UTC and store it on the task.
+	 *
+	 * @param int $task_id      Import Task identifier.
+	 * @param int $completed_at Unix time the run completed.
+	 * @return void
+	 */
 	public function advance_last_successful_sync_time( int $task_id, int $completed_at ): void {
-		update_post_meta( $task_id, 'mlsimport_last_date', wp_date( 'Y-m-d\\TH:i', $completed_at - 7200 ) );
+		update_post_meta( $task_id, 'mlsimport_last_date', gmdate( 'Y-m-d\\TH:i', $completed_at - 7200 ) );
 	}
 
 	/**

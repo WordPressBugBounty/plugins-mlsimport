@@ -113,6 +113,8 @@ class StandaloneClass {
 		// Raw RESO fields plus the accumulators used while routing them.
 		$extra        = $property['extra_meta'];
 		$terms_by_tax = array();
+		// The meta keys this write stores, so a value the MLS removed can be cleared.
+		$written_meta = array();
 		$field_configuration = is_array( $context['field_configuration'] ?? null ) ? $context['field_configuration'] : array();
 		$opted_in            = is_array( $field_configuration['mls-fields'] ?? null ) ? $field_configuration['mls-fields'] : array();
 		$listing_key         = isset( $extra['ListingKey'] ) ? (string) $extra['ListingKey'] : (string) ( $property['ListingKey'] ?? '' );
@@ -159,10 +161,12 @@ class StandaloneClass {
 						// Passthrough: write only when the field is opted in via the selector.
 						if ( isset( $opted_in[ $field ] ) && 1 === intval( $opted_in[ $field ] ) ) {
 							update_post_meta( $property_id, $meta_key, $meta_value );
+							$written_meta[] = $meta_key;
 						}
 						continue;
 					}
 					update_post_meta( $property_id, $meta_key, $meta_value );
+					$written_meta[] = $meta_key;
 				// Target kind 2: taxonomy terms.
 				} elseif ( 'tax' === $kind ) {
 					// Multi-enum arrays (Appliances, View...) -> one term per value.
@@ -193,6 +197,7 @@ class StandaloneClass {
 			// Only store when a src URL was successfully extracted.
 			if ( null !== $tour ) {
 				update_post_meta( $property_id, 'mlsimport_virtual_tour', $tour );
+				$written_meta[] = 'mlsimport_virtual_tour';
 			}
 		}
 
@@ -212,6 +217,11 @@ class StandaloneClass {
 			}
 			wp_set_object_terms( $property_id, $terms, $taxonomy, false );
 		}
+
+		// A meta value or a taxonomy written by the previous import and not sent
+		// now was removed at the MLS: clear it (includes/mlsimport-written-values.php).
+		mlsimport_clear_dropped_meta( $property_id, 'theme', $written_meta );
+		mlsimport_clear_dropped_terms( $property_id, 'theme', array_keys( $terms_by_tax ) );
 
 		// PublicRemarks arrives promoted to the top level (theme_id 990) -> post body.
 		// MLS feeds send remarks as one unbroken block, so break it into readable

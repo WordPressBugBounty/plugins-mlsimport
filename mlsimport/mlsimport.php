@@ -3,7 +3,7 @@
  * Plugin Name:       MlsImport
  * Plugin URI:        https://mlsimport.com/
  * Description:       MLS Import - The MLSImport plugin facilitates the connection to your real estate MLS database, allowing you to download and synchronize real estate property data from the MLS.
- * Version:           7.2.7
+ * Version:           7.2.8
  * Requires at least: 5.2
  * Requires PHP:      8.0
  * License: GPLv3
@@ -40,7 +40,7 @@ if ( ! defined( 'WPINC' ) ) {
 
 
 // Current plugin version (kept in sync with the header above and the readme).
-define( 'MLSIMPORT_VERSION', '7.2.7');
+define( 'MLSIMPORT_VERSION', '7.2.8');
 // Lowest supported PHP version (kept in sync with "Requires PHP" in the header above and the readme).
 define( 'MLSIMPORT_REQUIRED_PHP', '8.0' );
 // Marketing/portal host used to build sign-up and affiliate links.
@@ -292,6 +292,7 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-connections-remov
 // the pure half; the evaluator/hooks half depends on it.
 require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-dedupe-address.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-dedupe.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-written-values.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-stored-listing-wordpress-environment.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-stored-listing-write.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-stored-listing-adapter-factory.php';
@@ -618,42 +619,7 @@ function mlsimport_saas_event_mls_import_auto_function() {
     // 4. Gather every cron-enabled task id first (ids only — a few bytes each,
     // still fetched in paged batches so the query never loads post objects).
     // Gathering before processing is what makes fair ordering possible below.
-    $cron_task_ids = array();
-    do {
-        // Prepare query: only IDs, filter by meta key, batch, paged, no_found_rows speeds up query
-        $args = array(
-            'post_type'      => 'mlsimport_item',
-            'post_status'    => 'any',
-            'posts_per_page' => $batch_size,
-            'paged'          => $paged,
-            'fields'         => 'ids',
-            'meta_query'     => array(
-                array(
-                    'key'     => 'mlsimport_item_stat_cron',
-                    'value'   => 1,
-                    'compare' => '=',
-                ),
-            ),
-            'no_found_rows'  => true,
-        );
-
-        // Get post IDs for this batch
-        $post_ids = get_posts($args);
-
-        // If nothing is returned, the gather is complete
-        if (empty($post_ids)) {
-            break;
-        }
-
-        foreach ($post_ids as $prop_id) {
-            $cron_task_ids[] = (int) $prop_id;
-        }
-
-        // Prepare next batch
-        $paged++;
-        unset($post_ids);   // Free memory
-
-    } while (true);
+    $cron_task_ids = mlsimport_cron_enabled_task_ids();
 
     // 5. Order by starvation (issue #203): the query above returns tasks in
     // the same fixed order every hour, so when an early large task ate the
