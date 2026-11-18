@@ -51,7 +51,10 @@ final class Mlsimport_Reconciliation {
 	 * 2. Postpone when import or sync is active.
 	 * 3. Fetch and structurally validate the snapshot before local reads.
 	 * 4. Read the complete inventory and apply the independent 80% guard.
-	 * 5. Build the complete keep/delete plan without side effects.
+	 * 5. Build the complete keep/delete plan without side effects. A listing is
+	 *    kept when it is in the snapshot, or when it was imported after the
+	 *    snapshot's made_at time (#414: the daily list cannot contain a
+	 *    listing that came on the market after it was made).
 	 * 6. Apply planned deletions and return observable counts.
 	 * 7. Always release the lock.
 	 *
@@ -115,6 +118,15 @@ final class Mlsimport_Reconciliation {
 			$snapshot_keys = array_fill_keys( $keys, true );
 			$plan          = array();
 
+			// The time AWS made the snapshot (#414). The list is rebuilt once a
+			// day, so a listing the hourly sync imported after this moment can
+			// be missing from it only because the list is older than the
+			// listing. A snapshot without made_at (AWS not yet updated) gives
+			// 0, and every listing is judged by the list alone, as before.
+			$made_at = isset( $snapshot['made_at'] ) && is_string( $snapshot['made_at'] )
+				? (int) strtotime( $snapshot['made_at'] )
+				: 0;
+
 			foreach ( $listings as $listing ) {
 				// Every row must contain the values needed to make one reliable
 				// policy decision. Any invalid row aborts the whole plan before
@@ -134,7 +146,12 @@ final class Mlsimport_Reconciliation {
 					return $this->outcome( 'aborted', 'reconciliation_plan_invalid' );
 				}
 
-				if ( isset( $snapshot_keys[ $listing['listing_key'] ] ) ) {
+				// Keep a listing that is on the list, or one imported after the
+				// list was made (the list cannot know it yet).
+				if (
+					isset( $snapshot_keys[ $listing['listing_key'] ] )
+					|| ( $made_at > 0 && (int) ( $listing['created_at'] ?? 0 ) > $made_at )
+				) {
 					$plan[] = array(
 						'decision' => 'keep',
 						'listing'  => $listing,

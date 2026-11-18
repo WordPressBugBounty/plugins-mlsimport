@@ -4,7 +4,7 @@ Tags: idx, idx-plugin, mls, real-estate, wordpress-idx
 Requires at least: 5.2
 Tested up to: 7.1.1
 Requires PHP: 8.0
-Stable tag: 7.2.8
+Stable tag: 7.2.10
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -178,6 +178,11 @@ In standalone (theme-agnostic) mode, the plugin renders its own search, cards, h
 See `docs/standalone-hooks-guide.md` for the detailed guide (a worked example for every hook), `docs/standalone-hooks.md` for the at-a-glance signature tables, `includes/standalone/mlsimport-hooks.php` for the canonical machine-readable list, and `docs/adr/0006-standalone-hook-conventions.md` for the naming/argument conventions. Themes override templates by copying them into a `mlsimport/` sub-directory (the WooCommerce pattern).
 
 == Changelog ==
+= 7.2.10 =
+* Fixed: the hourly sync failed on every run for ConnectMLS (SABOR), Rapattoni, Utah and Paragon feeds with "Your MLS rejected this task's filters", while manual imports worked. The sync now sends the last-update time in the format these MLSes accept.
+* Fixed: the search field labels (Property Type, Price, Living Area, Max Days on Market and the rest) can now be translated. They show in Loco Translate and in your language files.
+* Fixed: the daily clean-up could delete listings that came on the market in the last day, and the hourly sync did not bring them back. New listings are now kept until the MLS list catches up with them.
+
 = 7.2.8 =
 * Fixed: on Houzez 4.4.4, MLS photos showed as small thumbnails on the property cards. They fill the card again.
 * Fixed: the AI assistant connection works again on sites running Elementor 4.4.0.

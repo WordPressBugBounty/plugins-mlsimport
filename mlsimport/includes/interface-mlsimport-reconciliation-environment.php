@@ -42,12 +42,19 @@ interface Mlsimport_Reconciliation_Environment {
 	/**
 	 * Fetch the raw Reconciliation Snapshot response.
 	 *
+	 * Keys: complete, count, all_data, and (from AWS since #414) made_at, the
+	 * UTC time the snapshot was made, e.g. '2026-11-16T10:58:22Z'.
+	 *
 	 * @return array<string, mixed> Raw response contract.
 	 */
 	public function fetch_snapshot(): array;
 
 	/**
 	 * Read the complete active Managed Listing inventory.
+	 *
+	 * Each record: id, listing_key, import_task_id, import_task_exists,
+	 * protected_statuses, status_readable, status, and created_at (Unix time
+	 * UTC the import created the post; #414).
 	 *
 	 * @return array<int, array<string, mixed>> Managed Listing records.
 	 */

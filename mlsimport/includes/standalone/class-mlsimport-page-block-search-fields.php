@@ -14,7 +14,8 @@
  *
  * Each entry also carries how it renders and which query param(s) it submits, so
  * the Gutenberg field picker, the front-end form and the WHERE-builder all read
- * one definition. Pure data + lookup: no WordPress, no DB.
+ * one definition. Pure data + lookup, no DB; the only WordPress call is __()
+ * for the labels (field_labels()), so they can be translated.
  *
  * @package Mlsimport
  */
@@ -30,9 +31,9 @@ class Mlsimport_Page_Block_Search_Fields {
 
 	/**
 	 * Taxonomy search fields, in display order. Mirrors the standalone taxonomy
-	 * registry (§7). Per field:
-	 *   label   editor/front-end label.
-	 *   tax     the taxonomy slug whose terms populate the control.
+	 * registry (§7). Labels live in field_labels() so they can be translated.
+	 * Per field:
+	 *   tax    the taxonomy slug whose terms populate the control.
 	 *   match   'column-in' (fast column IN names) or 'term-join'
 	 *           (wp_term_relationships subquery on slug).
 	 *   multi   true — every plugin taxonomy is a multi-select.
@@ -42,24 +43,23 @@ class Mlsimport_Page_Block_Search_Fields {
 	 *           labels, which a listing only holds one of).
 	 */
 	private const TAXONOMY_FIELDS = array(
-		'property_type'        => array( 'label' => 'Property Type', 'tax' => 'mlsimport_property_type', 'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
-		'listing_type'         => array( 'label' => 'Listing Type',  'tax' => 'mlsimport_listing_type',  'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
-		'status'               => array( 'label' => 'Status',        'tax' => 'mlsimport_status',        'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
-		'city'                 => array( 'label' => 'City',          'tax' => 'mlsimport_city',          'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
-		'area'                 => array( 'label' => 'Area',          'tax' => 'mlsimport_area',          'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'or' ),
-		'county'               => array( 'label' => 'County',        'tax' => 'mlsimport_county',        'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'or' ),
-		'state'                => array( 'label' => 'State',         'tax' => 'mlsimport_state',         'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
-		'zip'                  => array( 'label' => 'ZIP Code',      'tax' => 'mlsimport_zip',           'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
-		'high_school_district' => array( 'label' => 'High School District', 'tax' => 'mlsimport_high_school_district', 'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'or' ),
-		'features'             => array( 'label' => 'Features',      'tax' => 'mlsimport_feature',       'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'and' ),
-		'label'                => array( 'label' => 'Label',         'tax' => 'mlsimport_label',         'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'or' ),
+		'property_type'        => array( 'tax' => 'mlsimport_property_type', 'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
+		'listing_type'         => array( 'tax' => 'mlsimport_listing_type',  'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
+		'status'               => array( 'tax' => 'mlsimport_status',        'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
+		'city'                 => array( 'tax' => 'mlsimport_city',          'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
+		'area'                 => array( 'tax' => 'mlsimport_area',          'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'or' ),
+		'county'               => array( 'tax' => 'mlsimport_county',        'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'or' ),
+		'state'                => array( 'tax' => 'mlsimport_state',         'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
+		'zip'                  => array( 'tax' => 'mlsimport_zip',           'match' => 'column-in', 'multi' => true, 'value' => 'name' ),
+		'high_school_district' => array( 'tax' => 'mlsimport_high_school_district', 'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'or' ),
+		'features'             => array( 'tax' => 'mlsimport_feature',       'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'and' ),
+		'label'                => array( 'tax' => 'mlsimport_label',         'match' => 'term-join', 'multi' => true, 'value' => 'slug', 'join' => 'or' ),
 	);
 
 	/**
 	 * Fast-table column search fields, in display order — the property facts the
 	 * operator searches by. Latitude/longitude (geo) and the internal identity
-	 * columns are deliberately absent. Per field:
-	 *   label    editor/front-end label.
+	 * columns are deliberately absent. Labels live in field_labels(). Per field:
 	 *   control  'range' (min/max number pair), 'number', 'date' or 'text'.
 	 *   params   the query param(s) the control submits. A range submits two.
 	 */
@@ -69,21 +69,21 @@ class Mlsimport_Page_Block_Search_Fields {
 		// and the WHERE-builder ORs the value across all four plus the FULLTEXT
 		// search_text column, which already carries UnparsedAddress — so a street
 		// address typed in full matches too, with no address column to maintain.
-		'location'    => array( 'label' => 'Location',           'control' => 'location',   'params' => array( 'location' ) ),
-		'price'       => array( 'label' => 'Price',              'control' => 'range',      'params' => array( 'price_min', 'price_max' ) ),
-		'beds_baths'  => array( 'label' => 'Beds & Baths',       'control' => 'beds_baths', 'params' => array( 'beds', 'baths' ) ),
-		'sqft'        => array( 'label' => 'Living Area (sq ft)', 'control' => 'range',  'params' => array( 'sqft_min', 'sqft_max' ) ),
-		'lot'         => array( 'label' => 'Lot Size',           'control' => 'range',  'params' => array( 'lot_min', 'lot_max' ) ),
-		'year'        => array( 'label' => 'Year Built',         'control' => 'range',  'params' => array( 'year_min', 'year_max' ) ),
-		'list_date'   => array( 'label' => 'Listed After',       'control' => 'date',   'params' => array( 'list_date_min' ) ),
-		'garage'      => array( 'label' => 'Garage Spaces',      'control' => 'number', 'params' => array( 'garage_min' ) ),
-		'stories'     => array( 'label' => 'Stories',            'control' => 'number', 'params' => array( 'stories' ) ),
-		'hoa'         => array( 'label' => 'Max HOA Fee',        'control' => 'number', 'params' => array( 'hoa_max' ) ),
-		'dom'         => array( 'label' => 'Max Days on Market', 'control' => 'number', 'params' => array( 'dom_max' ) ),
-		'subdivision' => array( 'label' => 'Subdivision',        'control' => 'text',   'params' => array( 'subdivision' ) ),
+		'location'    => array( 'control' => 'location',   'params' => array( 'location' ) ),
+		'price'       => array( 'control' => 'range',      'params' => array( 'price_min', 'price_max' ) ),
+		'beds_baths'  => array( 'control' => 'beds_baths', 'params' => array( 'beds', 'baths' ) ),
+		'sqft'        => array( 'control' => 'range',  'params' => array( 'sqft_min', 'sqft_max' ) ),
+		'lot'         => array( 'control' => 'range',  'params' => array( 'lot_min', 'lot_max' ) ),
+		'year'        => array( 'control' => 'range',  'params' => array( 'year_min', 'year_max' ) ),
+		'list_date'   => array( 'control' => 'date',   'params' => array( 'list_date_min' ) ),
+		'garage'      => array( 'control' => 'number', 'params' => array( 'garage_min' ) ),
+		'stories'     => array( 'control' => 'number', 'params' => array( 'stories' ) ),
+		'hoa'         => array( 'control' => 'number', 'params' => array( 'hoa_max' ) ),
+		'dom'         => array( 'control' => 'number', 'params' => array( 'dom_max' ) ),
+		'subdivision' => array( 'control' => 'text',   'params' => array( 'subdivision' ) ),
 		// The public MLS number off a sign or flyer (RESO ListingId, e.g. TB8541851):
 		// an exact match on the listing_id column, so it lands on that one listing.
-		'mls_number'  => array( 'label' => 'MLS #',              'control' => 'text',   'params' => array( 'listing_id' ) ),
+		'mls_number'  => array( 'control' => 'text',   'params' => array( 'listing_id' ) ),
 	);
 
 	/**
@@ -158,15 +158,57 @@ class Mlsimport_Page_Block_Search_Fields {
 	 * @return array<string,string>
 	 */
 	public static function labels(): array {
-		$out = array();
-		// Taxonomy fields first (they lead the picker), then the column fields.
-		foreach ( self::TAXONOMY_FIELDS as $key => $def ) {
-			$out[ $key ] = $def['label'];
-		}
-		foreach ( self::COLUMN_FIELDS as $key => $def ) {
-			$out[ $key ] = $def['label'];
+		$labels = self::field_labels();
+		$out    = array();
+		// Walk the catalog (taxonomies first, then columns) so the picker keeps its order.
+		foreach ( self::catalog() as $key ) {
+			$out[ $key ] = $labels[ $key ];
 		}
 		return $out;
+	}
+
+	/**
+	 * The label of every search field, translated through the mlsimport text domain.
+	 *
+	 * Why a method and not the constants: a class constant cannot call __(), so a
+	 * label kept there is never offered to translation tools (Loco Translate, the
+	 * .pot file) and always prints in English (#416). The field rules stay in the
+	 * constants; only the words a visitor or editor reads are here.
+	 *
+	 * Read by labels() and definition(), which every surface uses: the search form
+	 * block, the Elementor widget, the saved-search editor and the saved-search mail.
+	 *
+	 * @return array<string,string> Field key => translated label.
+	 */
+	private static function field_labels(): array {
+		return array(
+			// Taxonomy fields.
+			'property_type'        => __( 'Property Type', 'mlsimport' ),
+			'listing_type'         => __( 'Listing Type', 'mlsimport' ),
+			'status'               => __( 'Status', 'mlsimport' ),
+			'city'                 => __( 'City', 'mlsimport' ),
+			'area'                 => __( 'Area', 'mlsimport' ),
+			'county'               => __( 'County', 'mlsimport' ),
+			'state'                => __( 'State', 'mlsimport' ),
+			'zip'                  => __( 'ZIP Code', 'mlsimport' ),
+			'high_school_district' => __( 'High School District', 'mlsimport' ),
+			'features'             => __( 'Features', 'mlsimport' ),
+			'label'                => __( 'Label', 'mlsimport' ),
+			// Column fields.
+			'location'             => __( 'Location', 'mlsimport' ),
+			'price'                => __( 'Price', 'mlsimport' ),
+			'beds_baths'           => __( 'Beds & Baths', 'mlsimport' ),
+			'sqft'                 => __( 'Living Area (sq ft)', 'mlsimport' ),
+			'lot'                  => __( 'Lot Size', 'mlsimport' ),
+			'year'                 => __( 'Year Built', 'mlsimport' ),
+			'list_date'            => __( 'Listed After', 'mlsimport' ),
+			'garage'               => __( 'Garage Spaces', 'mlsimport' ),
+			'stories'              => __( 'Stories', 'mlsimport' ),
+			'hoa'                  => __( 'Max HOA Fee', 'mlsimport' ),
+			'dom'                  => __( 'Max Days on Market', 'mlsimport' ),
+			'subdivision'          => __( 'Subdivision', 'mlsimport' ),
+			'mls_number'           => __( 'MLS #', 'mlsimport' ),
+		);
 	}
 
 	/**
@@ -196,11 +238,12 @@ class Mlsimport_Page_Block_Search_Fields {
 	 * @return array|null
 	 */
 	public static function definition( string $field ) {
+		// The label comes from field_labels() (translated), the rules from the constants.
 		if ( isset( self::TAXONOMY_FIELDS[ $field ] ) ) {
-			return array_merge( array( 'key' => $field, 'group' => 'taxonomy' ), self::TAXONOMY_FIELDS[ $field ] );
+			return array_merge( array( 'key' => $field, 'group' => 'taxonomy', 'label' => self::field_labels()[ $field ] ), self::TAXONOMY_FIELDS[ $field ] );
 		}
 		if ( isset( self::COLUMN_FIELDS[ $field ] ) ) {
-			return array_merge( array( 'key' => $field, 'group' => 'column' ), self::COLUMN_FIELDS[ $field ] );
+			return array_merge( array( 'key' => $field, 'group' => 'column', 'label' => self::field_labels()[ $field ] ), self::COLUMN_FIELDS[ $field ] );
 		}
 		return null;
 	}

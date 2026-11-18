@@ -288,6 +288,7 @@ final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT posts.ID,
+					        posts.post_date_gmt,
 					        listing_key.meta_value AS listing_key,
 					        owner.meta_value AS import_task_id,
 					        task.ID AS readable_task_id,
@@ -305,7 +306,7 @@ final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_
 					    ON protection.post_id = task.ID AND protection.meta_key = %s
 					 WHERE posts.ID > %d
 					   AND posts.post_status NOT IN ('draft', 'trash')
-					 GROUP BY posts.ID, listing_key.meta_value, owner.meta_value, task.ID
+					 GROUP BY posts.ID, posts.post_date_gmt, listing_key.meta_value, owner.meta_value, task.ID
 					 ORDER BY posts.ID ASC
 					 LIMIT %d",
 					array_merge(
@@ -344,6 +345,11 @@ final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_
 					'protected_statuses' => $protected,
 					'status_readable'    => empty( $protected ) || '' !== $status,
 					'status'             => $status,
+					// When the import created this post, Unix time UTC (#414).
+					// The decision module keeps a listing created after the
+					// snapshot was made. An unset date ('0000-00-00') gives
+					// 0, which reads as "imported long ago".
+					'created_at'         => max( 0, (int) strtotime( $row['post_date_gmt'] . ' UTC' ) ),
 				);
 			}
 			$row_count = count( $rows );

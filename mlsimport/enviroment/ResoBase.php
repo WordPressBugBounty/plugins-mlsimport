@@ -183,13 +183,24 @@ class ResoBase {
 	}
 
 	/**
-	 * Keep timestamps unchanged for providers with no WordPress-side rule.
+	 * Format the hourly sync's "changed since" time for the MLS.
+	 *
+	 * Default for every provider: the full OData DateTimeOffset literal
+	 * (2026-11-10T08:00:00.000Z). The task saves the time as 'Y-m-d\TH:i'
+	 * (no seconds, no zone), which an OData server reads as a date, not a
+	 * date-time: SABOR / ConnectMLS answered HTTP 400 "The types
+	 * 'Edm.DateTimeOffset' and 'Edm.Date' are not compatible" and Rapattoni
+	 * "should be in format yyyy-mm-ddThh:mm..." (both verified live, #415), so
+	 * every hourly run failed while manual imports, which send no time, worked.
+	 *
+	 * Adapters whose MLS wants a different shape (Bridge, Spark, Bright MLS,
+	 * Realcomp) override this method.
 	 *
 	 * @param string $value Saved sync timestamp.
 	 * @return string
 	 */
 	protected function format_stored_timestamp( $value ) {
-		return trim( (string) $value );
+		return $this->format_utc_timestamp( $value, true, true );
 	}
 
 	/**

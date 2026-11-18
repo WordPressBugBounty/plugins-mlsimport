@@ -3,7 +3,7 @@
  * Plugin Name:       MlsImport
  * Plugin URI:        https://mlsimport.com/
  * Description:       MLS Import - The MLSImport plugin facilitates the connection to your real estate MLS database, allowing you to download and synchronize real estate property data from the MLS.
- * Version:           7.2.8
+ * Version:           7.2.10
  * Requires at least: 5.2
  * Requires PHP:      8.0
  * License: GPLv3
@@ -40,7 +40,7 @@ if ( ! defined( 'WPINC' ) ) {
 
 
 // Current plugin version (kept in sync with the header above and the readme).
-define( 'MLSIMPORT_VERSION', '7.2.8');
+define( 'MLSIMPORT_VERSION', '7.2.10');
 // Lowest supported PHP version (kept in sync with "Requires PHP" in the header above and the readme).
 define( 'MLSIMPORT_REQUIRED_PHP', '8.0' );
 // Marketing/portal host used to build sign-up and affiliate links.
