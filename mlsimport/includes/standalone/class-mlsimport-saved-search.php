@@ -47,6 +47,51 @@ class Mlsimport_Saved_Search {
 	const NOT_CRITERIA = array( 'orderby', 'order', 'limit', 'page', 'lat_min', 'lat_max', 'lng_min', 'lng_max' );
 
 	/**
+	 * Marker query arg on every saved-search results link. A page that sees it
+	 * (the Half Map) restores exactly the saved criteria instead of layering them
+	 * over its own presets, so a filter the visitor cleared stays cleared.
+	 */
+	const LINK_ARG = 'mlsimport_saved';
+
+	/**
+	 * Query args kept from the page URL when the results link is built: only the
+	 * ones WordPress needs to find a page on Plain permalinks (and the language of
+	 * a query-string multilingual site). Everything else is dropped, so editor-only
+	 * state (preview, preview_id, preview_nonce) never reaches a visitor's inbox.
+	 */
+	const ROUTING_ARGS = array( 'page_id', 'p', 'pagename', 'name', 'post_type', 'lang' );
+
+	/**
+	 * Keys a marked saved-search link still takes from the block's own settings:
+	 * sorting and paging only. Everything else (filters AND the lat/lng bound
+	 * presets) comes from the saved criteria, so the link shows exactly the
+	 * listings the alert matches. Bounds are not saved criteria (NOT_CRITERIA), so
+	 * they must not be re-applied by the link either.
+	 */
+	const LINK_KEEP = array( 'orderby', 'order', 'limit', 'page' );
+
+	/**
+	 * Build the results link of a saved search: the page's public address with only
+	 * its routing args kept (ROUTING_ARGS), plus the saved criteria and the marker.
+	 *
+	 * Steps: split the page URL; keep only the whitelisted routing args from its
+	 * query; add the criteria and the marker; rebuild the URL.
+	 *
+	 * @param string $page_url Page URL, with or without a query string.
+	 * @param array  $params   Saved criteria (already normalized).
+	 * @return string The results URL.
+	 */
+	public static function build_results_url( string $page_url, array $params ): string {
+		$base  = strtok( $page_url, '?#' );
+		$query = (string) wp_parse_url( $page_url, PHP_URL_QUERY );
+		$old   = array();
+		parse_str( $query, $old );
+		$routing = array_intersect_key( $old, array_flip( self::ROUTING_ARGS ) );
+		$args    = array_merge( $routing, $params, array( self::LINK_ARG => '1' ) );
+		return esc_url_raw( add_query_arg( urlencode_deep( $args ), $base ) );
+	}
+
+	/**
 	 * Register the post type. Never public on the front end. In wp-admin it shows
 	 * as a plain LIST under the MLS Import menu (columns + row actions come from
 	 * Mlsimport_Saved_Search_Admin). The native post editor stays disabled: the
@@ -71,11 +116,16 @@ class Mlsimport_Saved_Search {
 				'rewrite'             => false,
 				'query_var'           => false,
 				'supports'            => array( 'title' ),
-				'capability_type'     => 'post',
+				// #426: own caps granted to administrators only (visitor emails
+				// must not be readable or editable by editors). Searches are only
+				// ever created by the visitor form / admin screen, never wp-admin's
+				// Add New, so create stays do_not_allow.
+				'capability_type'     => array( 'mlsimport_search', 'mlsimport_searches' ),
 				'capabilities'        => array( 'create_posts' => 'do_not_allow' ),
 				'map_meta_cap'        => true,
 			)
 		);
+		mlsimport_grant_admin_post_type_caps( self::POST_TYPE );
 	}
 
 	/**
@@ -140,10 +190,11 @@ class Mlsimport_Saved_Search {
 		if ( '' === $results_url || wp_parse_url( $results_url, PHP_URL_HOST ) !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
 			return self::result( false, __( 'This search cannot be saved from here.', 'mlsimport' ) );
 		}
-		// Keep the PAGE, replace its query with the saved criteria. The visitor's
+		// Keep the PAGE and its routing args (page_id...), replace its search filters
+		// with the saved criteria and add the saved-search marker. The visitor's
 		// address bar is not trustworthy for this: the results page refines over AJAX
 		// without ever updating the URL, so its query can describe an older search.
-		$results_url = esc_url_raw( add_query_arg( urlencode_deep( $params ), strtok( $results_url, '?#' ) ) );
+		$results_url = self::build_results_url( $results_url, $params );
 
 		// Step 6 — extension validation (reCAPTCHA, blocklists, rate limits...): a
 		// non-empty errors list rejects the save with its first message.

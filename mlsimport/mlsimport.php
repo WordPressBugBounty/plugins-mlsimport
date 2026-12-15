@@ -3,7 +3,7 @@
  * Plugin Name:       MlsImport
  * Plugin URI:        https://mlsimport.com/
  * Description:       MLS Import - The MLSImport plugin facilitates the connection to your real estate MLS database, allowing you to download and synchronize real estate property data from the MLS.
- * Version:           7.2.10
+ * Version:           7.2.11
  * Requires at least: 5.2
  * Requires PHP:      8.0
  * License: GPLv3
@@ -40,7 +40,7 @@ if ( ! defined( 'WPINC' ) ) {
 
 
 // Current plugin version (kept in sync with the header above and the readme).
-define( 'MLSIMPORT_VERSION', '7.2.10');
+define( 'MLSIMPORT_VERSION', '7.2.11');
 // Lowest supported PHP version (kept in sync with "Requires PHP" in the header above and the readme).
 define( 'MLSIMPORT_REQUIRED_PHP', '8.0' );
 // Marketing/portal host used to build sign-up and affiliate links.
@@ -101,6 +101,7 @@ function mlsimport_deactivate() {
 	wp_clear_scheduled_hook( 'mlsimport_reconciliation_retry_event' );
 	wp_clear_scheduled_hook( 'mlsimport_daily_telemetry_event' );
 	wp_clear_scheduled_hook( 'mlsimport_saved_search_daily' ); // Saved Search daily alerts (issue #221).
+	wp_clear_scheduled_hook( 'mlsimport_open_house_expiry' ); // Open Houses expiry (issue #404).
 	delete_option( 'mlsimport_reconciliation_running' );
 	Mlsimport_Deactivator::deactivate();
 }
@@ -220,6 +221,8 @@ require_once plugin_dir_path( __FILE__ ) . 'vendor/woocommerce/action-scheduler/
 // Core includes: RESO field defs + helpers, provider map, cron/reconciliation
 // guards, status taxonomy/normalizer, then the orchestrator and API client.
 require_once plugin_dir_path( __FILE__ ) . 'includes/help_functions.php';
+// Administrator-only capability grant for MLSImport's own post types (#426).
+require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-admin-caps.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-theme-detection.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-credentials.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-provider-map.php';
@@ -296,6 +299,13 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-written-values.ph
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-stored-listing-wordpress-environment.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-stored-listing-write.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-stored-listing-adapter-factory.php';
+// Open Houses (#404): saved after each listing write, expired hourly.
+require_once plugin_dir_path( __FILE__ ) . 'includes/interface-mlsimport-open-houses-environment.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-open-houses.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport-open-houses-wordpress-environment.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-open-houses-hooks.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-open-houses-render.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/mlsimport-open-houses-themes.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-mlsimport.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/ThemeImport.php';
 require_once plugin_dir_path( __FILE__ ) . 'enviroment/StandaloneClass.php';
@@ -390,6 +400,8 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-mailer.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-alerts.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-front.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-vow-gate-page.php'; // VOW gate page (#423); the rule loads with the settings.
+require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-vow-gate-hooks.php'; // VOW gate on WordPress's own listing queries, report and sitemaps.
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-admin.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/class-mlsimport-saved-search-editor.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/standalone/page-block-registry.php';
@@ -414,6 +426,8 @@ add_action( 'init', array( 'Mlsimport_Favorites', 'register' ) );
 add_action( 'init', array( 'Mlsimport_Saved_Search', 'register' ) );
 add_action( 'init', array( 'Mlsimport_Saved_Search_Alerts', 'register' ) );
 add_action( 'init', array( 'Mlsimport_Saved_Search_Front', 'register' ) );
+add_action( 'init', array( 'Mlsimport_Vow_Gate_Hooks', 'register' ) ); // Listings for registered visitors only (VOW, #423).
+add_action( 'init', array( 'Mlsimport_Vow_Gate_Page', 'register' ) ); // The page a hidden listing redirects to.
 add_action( 'init', array( 'Mlsimport_Saved_Search_Admin', 'register' ) );
 add_action( 'admin_menu', array( 'Mlsimport_Saved_Search_Editor', 'menu' ) );
 add_action( 'init', array( 'Mlsimport_Property_Section_Shortcodes', 'register' ) );
@@ -451,8 +465,9 @@ add_action( 'init', array( 'Mlsimport_Property_Lead', 'register' ) );
 // 0,1,1+) and any Elementor Style-tab control ({{WRAPPER}} … at 0,2,0+) still win —
 // this only reclaims the tie against a generic theme reset, and never matches a
 // non-plugin (e.g. Elementor) element.
-add_action( 'wp_enqueue_scripts', array( 'Mlsimport_Standalone_Assets', 'enqueue' ), 20 );
-add_action( 'wp_enqueue_scripts', array( 'Mlsimport_Property_Section_Assets', 'ensure_registered' ) );
+// Standalone (990) sites load these on every page; other themes only when an
+// MLSImport shortcode/block/section renders (issue #421, see enqueue_front()).
+add_action( 'wp_enqueue_scripts', array( 'Mlsimport_Standalone_Assets', 'enqueue_front' ), 20 );
 // Pre-enqueue the single-property section assets into the <head>; the single
 // template prints the header before any section renders, so the on-demand
 // enqueue at render time lands in the footer and flashes unstyled (issue #172).

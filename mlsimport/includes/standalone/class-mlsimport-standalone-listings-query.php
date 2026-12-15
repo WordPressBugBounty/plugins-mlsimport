@@ -195,6 +195,13 @@ class Mlsimport_Standalone_Listings_Query {
 		$where_sql = $where['where'];
 		$body_args = $where['args'];
 
+		// VOW gate (#423): leave out the listings this visitor may not see
+		// (e.g. Closed for a visitor who is not registered). Applied after the
+		// escape-hatch filter so no callback can drop it; totals follow.
+		$gate       = Mlsimport_Vow_Gate::where_fragment( 'L' );
+		$where_sql .= $gate['where'];
+		$body_args  = array_merge( $body_args, $gate['args'] );
+
 		// Term-join taxonomy filters as correlated subqueries, AND-ed onto the WHERE.
 		// Safe by construction: $table / $wpdb->term_relationships are fixed names,
 		// every ttid binds as %d, and the AND-mode match count is an int literal.

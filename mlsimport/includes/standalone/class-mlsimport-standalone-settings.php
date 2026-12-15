@@ -16,6 +16,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// The VOW gate owns the "vow_statuses" catalog and default the registry names,
+// so it loads with the registry (also when a unit test loads this file alone).
+require_once __DIR__ . '/class-mlsimport-vow-gate.php';
+
 /**
  * The option key that stores standalone front-end settings.
  */
@@ -70,6 +74,24 @@ function mlsimport_standalone_privacy_page_notice(): array {
 		'text' => __( 'No privacy page is set, so "Privacy Policy" shows as plain text with nothing to click on every lead form.', 'mlsimport' ),
 		'link' => __( 'Choose a page in Settings > Privacy', 'mlsimport' ),
 		'url'  => admin_url( 'options-privacy.php' ),
+	);
+}
+
+/**
+ * Warning under the VOW gate switch when WordPress does not allow registration:
+ * with the gate on, nobody could then become a registered visitor.
+ *
+ * @return array{text?:string,link?:string,url?:string} Empty when no warning is needed.
+ */
+function mlsimport_standalone_registration_notice(): array {
+	// The pure unit tests load the registry without WordPress.
+	if ( ! function_exists( 'admin_url' ) || get_option( 'users_can_register' ) ) {
+		return array();
+	}
+	return array(
+		'text' => __( 'WordPress does not let visitors register, so nobody can see these listings except administrators.', 'mlsimport' ),
+		'link' => __( 'Turn on "Anyone can register" in Settings > General', 'mlsimport' ),
+		'url'  => admin_url( 'options-general.php' ),
 	);
 }
 
@@ -198,6 +220,12 @@ function mlsimport_standalone_field_registry(): array {
 		'saved_search_email_intro'   => array( 'type' => 'textarea', 'default' => __( "Hi {name}, here are today's listings for your saved search.", 'mlsimport' ), 'label' => __( 'Email intro line', 'mlsimport' ), 'section' => 'saved_search' ),
 		'saved_search_email_disclaimer' => array( 'type' => 'html', 'default' => '', 'label' => __( 'Email disclaimer', 'mlsimport' ), 'section' => 'saved_search' ),
 
+		// Registered visitors only (VOW gate, Mlsimport_Vow_Gate): listings in the
+		// ticked statuses are shown only to logged-in visitors who accepted the terms.
+		'vow_gate'     => array( 'type' => 'select', 'default' => 'no', 'options' => array( 'yes' => __( 'Yes', 'mlsimport' ), 'no' => __( 'No', 'mlsimport' ) ), 'label' => __( 'Show these listings only to registered visitors', 'mlsimport' ), 'section' => 'vow' ),
+		'vow_statuses' => array( 'type' => 'sections', 'catalog' => 'Mlsimport_Vow_Gate::status_catalog', 'default' => Mlsimport_Vow_Gate::status_default(), 'label' => __( 'Statuses for registered visitors only', 'mlsimport' ), 'section' => 'vow' ),
+		'vow_terms'    => array( 'type' => 'html', 'default' => '', 'label' => __( 'Terms of Use', 'mlsimport' ), 'section' => 'vow' ),
+
 		// Colors (brand accent).
 		'brand_color'            => array( 'type' => 'color', 'default' => '', 'label' => __( 'Main Color', 'mlsimport' ), 'section' => 'colors' ),
 		// Shared by the settings page and Customizer; applies to individual featured map pins.
@@ -278,6 +306,7 @@ function mlsimport_standalone_settings_sections(): array {
 		'property_card'    => __( 'Property Card', 'mlsimport' ),
 		'agent'            => __( 'Agent', 'mlsimport' ),
 		'saved_search'     => __( 'Saved Search', 'mlsimport' ),
+		'vow'              => __( 'Registered Visitors', 'mlsimport' ),
 		'colors'           => __( 'Colors', 'mlsimport' ),
 	);
 }
@@ -351,11 +380,18 @@ function mlsimport_standalone_settings_ui(): array {
 		'agent_listings_per_page' => array( 'help' => __( "Listings shown per page on a single agent's profile, with pagination. Default 12.", 'mlsimport' ) ),
 		'agent_listings_per_row' => array( 'control' => 'buttons', 'help' => __( "How many listing cards sit on one row of an agent's profile. Drops to 2 then 1 automatically on narrow screens.", 'mlsimport' ) ),
 		'agent_sections'        => array( 'help' => __( 'Drag sections between Enabled and Disabled to choose which appear on the agent profile, and reorder within a list.', 'mlsimport' ) ),
-		'saved_search_enabled'  => array( 'control' => 'yesno', 'help' => __( 'Adds a "Save this search" button to the Search Results block. Visitors who confirm by email get one email a day with the new and updated listings that match.', 'mlsimport' ) ),
+		'saved_search_enabled'  => array( 'control' => 'yesno', 'help' => __( 'Adds a "Save this search" button to the Search Results and Half Map blocks. Visitors who confirm by email get one email a day with the new and updated listings that match.', 'mlsimport' ) ),
 		'saved_search_email_max' => array( 'help' => __( 'The most listings one daily email shows. When more match, the email links to the full results page. Default 12.', 'mlsimport' ) ),
 		'saved_search_email_subject' => array( 'help' => __( 'Subject of the daily email. {site_name} is replaced with your site name, {name} with the recipient name.', 'mlsimport' ) ),
 		'saved_search_email_intro' => array( 'rows' => 3, 'help' => __( 'First line of the daily email. {name} is replaced with the recipient name, {site_name} with your site name.', 'mlsimport' ) ),
 		'saved_search_email_disclaimer' => array( 'rows' => 6, 'help' => __( 'The MLS disclaimer printed at the bottom of the daily email, above the unsubscribe link. {year} is replaced with the current year, {site_name} with your site name. Each listing in the email already shows its listing office. Leave empty for no disclaimer. Basic HTML (links, bold, paragraphs) is allowed.', 'mlsimport' ) ),
+		'vow_gate'              => array(
+			'control' => 'yesno',
+			'help'    => __( 'For VOW data feeds (for example TRREB / PropTx sold data): listings in the statuses below are shown only to visitors who are logged in and accepted your Terms of Use. Everyone else does not see them in searches, cards, maps, feeds or sitemaps, and opening one shows a Log in / Register page. Administrators always see them.', 'mlsimport' ),
+			'notice'  => mlsimport_standalone_registration_notice(),
+		),
+		'vow_statuses'          => array( 'control' => 'toggles', 'default_active' => array( 'closed' ), 'help' => __( 'Turn on each status your MLS agreement keeps for registered visitors. Closed (sold) is on by default.', 'mlsimport' ) ),
+		'vow_terms'             => array( 'rows' => 8, 'help' => __( 'The Terms of Use a visitor must accept when they register (on the WordPress registration form) or before they see these listings. Basic HTML (links, bold, paragraphs) is allowed.', 'mlsimport' ) ),
 		'brand_color'           => array( 'help' => __( 'Main accent / brand colour for the front end.', 'mlsimport' ) ),
 		'featured_pin_color'    => array( 'help' => __( 'Background for Featured listings on Map and Half Map. Choose a dark color for readable white price labels. Cluster bubbles are unchanged.', 'mlsimport' ) ),
 	);
@@ -381,6 +417,7 @@ function mlsimport_standalone_settings_app_config(): array {
 		'mlsimport_standalone_overview_fields_catalog' => 'overview',
 		'mlsimport_standalone_agent_section_catalog'   => 'agent',
 		'mlsimport_standalone_archive_filters_catalog' => 'archive_filters',
+		'Mlsimport_Vow_Gate::status_catalog'           => 'vow_statuses',
 	);
 
 	// Group registry fields by section, in registry order, skipping hidden.
@@ -532,7 +569,7 @@ function mlsimport_standalone_section_catalog(): array {
 	// they are offered here but start disabled (see the default below), because
 	// enabling one alongside the flat field sections shows the same data twice.
 	$allowed = array(
-		'breadcrumbs', 'property_gallery', 'title_bar', 'subnav', 'overview', 'description',
+		'breadcrumbs', 'property_gallery', 'title_bar', 'subnav', 'open_houses', 'overview', 'description',
 		'virtual_tour', 'map',
 		'interior', 'exterior', 'structure', 'utilities', 'financial',
 		'schools', 'location', 'listing_info', 'other',
@@ -841,8 +878,14 @@ function mlsimport_standalone_option_defaults(): array {
  *
  * The dedicated "Standalone Design" admin page is a React app that reads/writes
  * this option through /wp/v2/settings, so the option must be registered with a
- * show_in_rest schema (derived from the registry). Hooked on init (not
- * admin_init) so the registration is present during REST requests too.
+ * show_in_rest schema (derived from the registry).
+ *
+ * Hooked on admin_init (settings page, options.php saves, Customizer) and on
+ * rest_api_init (/wp/v2/settings), NOT on init: building the schema walks the
+ * whole field registry, and a front-end page never needs it, because every
+ * reader calls get_option( MLSIMPORT_STANDALONE_OPTION, array() ) and never
+ * relies on the registered default. On init it cost 140-200 ms per front-end
+ * page on every theme (issue #421).
  *
  * @return void
  */
@@ -885,7 +928,9 @@ function mlsimport_register_standalone_setting(): void {
 }
 // Guarded so this file can be required by pure unit tests (no WP runtime).
 if ( function_exists( 'add_action' ) ) {
-	add_action( 'init', 'mlsimport_register_standalone_setting' );
+	// Only admin and REST requests use the registration (see the docblock above, #421).
+	add_action( 'admin_init', 'mlsimport_register_standalone_setting' );
+	add_action( 'rest_api_init', 'mlsimport_register_standalone_setting' );
 	// Feed the saved MapBox key into every map surface via the shared tile filter.
 	add_filter( 'mlsimport_map_tile_url', 'mlsimport_standalone_map_tile_url' );
 }

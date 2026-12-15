@@ -40,12 +40,20 @@ function mlsimport_live_search( array $params ) {
 		)
 	);
 
-	return mlsimport_live_remember(
+	$result = mlsimport_live_remember(
 		$key,
 		static function () use ( $query ) {
 			return mlsimport_live_request( $query );
 		}
 	);
+
+	// VOW gate (#423): drop records this visitor may not see. After the shared
+	// cache, so one visitor's answer never decides another's. Covers the explicit
+	// ListingKey sets too (favorites, hand-picked cards), which have no status filter.
+	if ( is_array( $result ) && isset( $result['records'] ) && class_exists( 'Mlsimport_Vow_Gate' ) ) {
+		$result['records'] = Mlsimport_Vow_Gate::filter_records( (array) $result['records'] );
+	}
+	return $result;
 }
 
 /**

@@ -31,11 +31,10 @@ class Mlsimport_Property_Section_Assets {
 	 * @return void
 	 */
 	public static function ensure_registered(): void {
-		static $done = false;
-		if ( $done || ! function_exists( 'wp_register_style' ) ) {
+		// Registered already this request (the base style is the first handle).
+		if ( ! function_exists( 'wp_register_style' ) || wp_style_is( self::BASE_STYLE, 'registered' ) ) {
 			return;
 		}
-		$done = true;
 
 		$url = defined( 'MLSIMPORT_PLUGIN_URL' ) ? MLSIMPORT_PLUGIN_URL : '';
 		$ver = defined( 'MLSIMPORT_VERSION' ) ? MLSIMPORT_VERSION : false;

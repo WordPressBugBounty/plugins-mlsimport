@@ -1,0 +1,82 @@
+/**
+ * VOW gate page — "This listing is available to registered visitors".
+ *
+ * Loaded only on the gate page (Mlsimport_Vow_Gate_Page::maybe_render_gate()).
+ * The buttons follow the "Main Color" setting through --mli-accent, like the
+ * Saved Search button. Buttons and hovers are reset in full so a theme's own
+ * `button` / `a` rules cannot repaint them.
+ */
+.mlsimport-vow-gate {
+	display: flex;
+	justify-content: center;
+	padding: 64px 16px;
+}
+
+.mlsimport-vow-gate__box {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 560px;
+	padding: 32px;
+	border: 1px solid #e5e7eb;
+	border-radius: 12px;
+	background: #fff;
+	text-align: center;
+}
+
+.mlsimport-vow-gate__title {
+	margin: 0 0 12px;
+	font-size: 24px;
+	line-height: 1.3;
+}
+
+.mlsimport-vow-gate__message {
+	margin: 0 0 24px;
+	color: #4b5563;
+}
+
+.mlsimport-vow-gate__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	justify-content: center;
+	margin: 0;
+}
+
+/* The terms text scrolls inside the box, so a long agreement never pushes the
+   Accept button off screen. */
+.mlsimport-vow-gate__terms {
+	max-height: 280px;
+	overflow: auto;
+	margin: 0 0 24px;
+	padding: 16px;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+	text-align: left;
+	font-size: 14px;
+}
+
+.mlsimport-vow-gate__btn,
+.mlsimport-vow-gate__btn:hover,
+.mlsimport-vow-gate__btn:focus {
+	display: inline-block;
+	box-sizing: border-box;
+	min-height: 44px;
+	padding: 10px 24px;
+	border: 1px solid var(--mli-accent, #1a73e8);
+	border-radius: 6px;
+	background: var(--mli-accent, #1a73e8);
+	color: #fff;
+	font-family: inherit;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 22px;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.mlsimport-vow-gate__btn--secondary,
+.mlsimport-vow-gate__btn--secondary:hover,
+.mlsimport-vow-gate__btn--secondary:focus {
+	background: #fff;
+	color: var(--mli-accent, #1a73e8);
+}

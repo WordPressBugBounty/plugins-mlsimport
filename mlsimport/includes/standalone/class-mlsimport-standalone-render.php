@@ -490,6 +490,12 @@ class Mlsimport_Standalone_Render {
 	 * @return string Concatenated card HTML, or '' when there are no posts.
 	 */
 	public static function render_cards( array $data, string $slide_class = '' ): string {
+		// Every listings surface (shortcode, block, widget, live grid) reaches here,
+		// also with no results (render_grid still prints its search form), so this
+		// is where a non-standalone site loads the card/search files (#421).
+		// A no-op where the head hook already enqueued them.
+		Mlsimport_Standalone_Assets::enqueue();
+
 		if ( empty( $data['posts'] ) ) {
 			return '';
 		}

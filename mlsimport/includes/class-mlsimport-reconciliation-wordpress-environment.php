@@ -45,6 +45,13 @@ final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_
 	private const READ_BATCH  = 1000;
 
 	/**
+	 * ListingKeys sent in one SaaS key check (#420). AWS accepts up to 500,
+	 * but a live Bright answer for 300 keys took 15.6s and API Gateway stops
+	 * a request at 29s, so 200 keys keep each request well inside it.
+	 */
+	private const CHECK_BATCH = 200;
+
+	/**
 	 * Callback that performs the external SaaS request.
 	 *
 	 * @var callable
@@ -243,6 +250,65 @@ final class Mlsimport_Reconciliation_WordPress_Environment implements Mlsimport_
 			throw new RuntimeException( 'Reconciliation snapshot response was not an array.' );
 		}
 		return $result;
+	}
+
+	/**
+	 * Ask the MLS, live, which of the keys planned for deletion it still has (#420).
+	 *
+	 * Step by step:
+	 * 1. Resolve the connection: this environment's mls_id, or the current
+	 *    connection for the legacy unscoped run.
+	 * 2. Send the keys in requests of at most CHECK_BATCH (see the constant).
+	 * 3. Trust an answer only when it says success, echoes this mls_id and
+	 *    carries a "found" list. Anything else (an error, a transport
+	 *    failure, an answer for another MLS) throws, and the module deletes
+	 *    nothing in this run.
+	 * 4. Return the asked-about keys the MLS reported, in key order.
+	 *
+	 * @param array<int, string> $listing_keys Keys planned for deletion.
+	 * @return array<int, string> The keys the MLS still has.
+	 * @throws RuntimeException When the MLS could not be asked.
+	 */
+	public function check_listings( array $listing_keys ): array {
+		global $mlsimport;
+
+		// Step 1: the connection the keys belong to.
+		$mls_id = $this->mls_id > 0 ? $this->mls_id : mlsimport_current_mls_id();
+		if ( $mls_id <= 0 ) {
+			throw new RuntimeException( 'listing_check_no_connection' );
+		}
+
+		$live = array();
+		// Step 2: one request per batch.
+		foreach ( array_chunk( array_values( $listing_keys ), self::CHECK_BATCH ) as $batch ) {
+			$answer = $mlsimport->admin->mlsimport_saas_check_listings( $mls_id, $batch );
+
+			// Step 3: only a successful answer for this connection counts.
+			if (
+				! is_array( $answer )
+				|| true !== ( $answer['success'] ?? false )
+				|| ! mlsimport_mls_scoped_echo_ok( $answer, $mls_id )
+				|| ! isset( $answer['found'] )
+				|| ! is_array( $answer['found'] )
+			) {
+				throw new RuntimeException( 'listing_check_unusable_answer' );
+			}
+			foreach ( $answer['found'] as $key ) {
+				if ( is_string( $key ) ) {
+					$live[ $key ] = true;
+				}
+			}
+		}
+
+		// Step 4: keep only keys that were asked about.
+		return array_values(
+			array_filter(
+				$listing_keys,
+				static function ( $key ) use ( $live ) {
+					return isset( $live[ (string) $key ] );
+				}
+			)
+		);
 	}
 
 	/**

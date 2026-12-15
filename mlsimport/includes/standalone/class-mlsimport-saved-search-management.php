@@ -46,7 +46,8 @@ class Mlsimport_Saved_Search_Management {
 			$error['message'] = (string) reset( $errors );
 			return $error;
 		}
-		$url = esc_url_raw( add_query_arg( urlencode_deep( $params ), strtok( $search['results_url'], '?#' ) ) );
+		// Same rebuild as creation: keep the page's routing args, replace the filters.
+		$url = Mlsimport_Saved_Search::build_results_url( $search['results_url'], $params );
 		wp_update_post( wp_slash( array( 'ID' => $id, 'post_title' => $name . ' <' . $search['email'] . '>' ) ) );
 		update_post_meta( $id, 'mlsimport_ss_name', wp_slash( $name ) );
 		update_post_meta( $id, 'mlsimport_ss_params', wp_slash( $params ) );

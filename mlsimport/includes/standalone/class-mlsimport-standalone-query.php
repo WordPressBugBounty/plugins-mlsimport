@@ -213,6 +213,13 @@ class Mlsimport_Standalone_Query {
 			}
 		}
 
+		// "Open house" checkbox (issue #404): listings whose next Open House has
+		// not ended yet. open_house_end is 0 when a listing has none.
+		if ( ! empty( $params['open_house'] ) ) {
+			$clauses[] = 'open_house_end > %d';
+			$args[]    = time();
+		}
+
 		// Internal post-id restriction (Saved Search daily alerts, ADR-0018): keep only
 		// the given listings, on top of every other filter. It is NOT a visitor filter —
 		// the request whitelist (Shortcodes::FILTER_ATTS) does not carry it, so it can

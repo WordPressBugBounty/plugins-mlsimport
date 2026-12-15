@@ -20,11 +20,48 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Mlsimport_Standalone_Assets {
 
 	/**
+	 * The wp_enqueue_scripts callback: decide whether this page loads the
+	 * standalone files up front (issue #421).
+	 *
+	 * Step by step:
+	 * 1. Standalone site (theme_id 990): the plugin renders every listing page,
+	 *    so register the section handles and enqueue the standalone files in the
+	 *    head on every page, exactly as before.
+	 * 2. Elementor preview on any theme: widgets render over AJAX into the
+	 *    preview iframe, so a render-time enqueue never reaches it; load up front.
+	 * 3. Any other site (WpResidence, Houzez, ...): the theme shows the listings,
+	 *    so load nothing here. An MLSImport shortcode, block, widget or section
+	 *    that does render calls enqueue() itself (render_cards, the page-block and
+	 *    section dispatchers), and its files print in the footer.
+	 *
+	 * @return void
+	 */
+	public static function enqueue_front(): void {
+		$standalone = function_exists( 'mlsimport_is_standalone_mode' ) && mlsimport_is_standalone_mode();
+		$preview    = class_exists( '\Elementor\Plugin' ) && isset( \Elementor\Plugin::$instance->preview )
+			&& \Elementor\Plugin::$instance->preview->is_preview_mode();
+
+		if ( ! $standalone && ! $preview ) {
+			return;
+		}
+		Mlsimport_Property_Section_Assets::ensure_registered();
+		self::enqueue();
+	}
+
+	/**
 	 * Register + enqueue the front-end assets.
+	 *
+	 * Safe to call any number of times per request: the head hook and every
+	 * render that needs the files call it, and only the first call does the work
+	 * (a second wp_localize_script would print each config object twice).
 	 *
 	 * @return void
 	 */
 	public static function enqueue(): void {
+		// No WP script API (pure unit tests that render sections/cards) or already done.
+		if ( ! function_exists( 'wp_script_is' ) || wp_script_is( 'mlsimport-listings', 'enqueued' ) ) {
+			return;
+		}
 		$url = defined( 'MLSIMPORT_PLUGIN_URL' ) ? MLSIMPORT_PLUGIN_URL : plugin_dir_url( dirname( __DIR__ ) . '/mlsimport.php' );
 		$ver = defined( 'MLSIMPORT_VERSION' ) ? MLSIMPORT_VERSION : '1';
 

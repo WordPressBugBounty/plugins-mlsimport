@@ -1,0 +1,29 @@
+/*
+ * Open Houses section on the property page (issue #404).
+ * Same markup on every mode; kept neutral so it sits inside any theme.
+ */
+.mlsimport-open-houses { margin: 24px 0; }
+.mlsimport-open-houses__title { margin: 0 0 12px; }
+.mlsimport-open-houses--untitled { margin-top: 0; }
+.mlsimport-open-house__tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: rgba(0, 0, 0, 0.06); }
+.mlsimport-open-house__remarks { margin: 6px 0 0; }
+.mlsimport-open-house__join { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 8px; border: 1px solid currentColor; text-decoration: none; }
+.mlsimport-open-houses__agent { display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-items: center; margin-top: 16px; padding: 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.04); }
+.mlsimport-open-houses__agent-label { grid-column: 1 / -1; font-size: 12px; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
+.mlsimport-open-houses__initials { grid-row: span 2; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 0, 0, 0.12); font-weight: 700; }
+.mlsimport-open-houses__agent-name { font-weight: 600; }
+.mlsimport-open-houses__agent-office { font-size: 13px; opacity: 0.8; }
+
+/* Zillow-style cards (issue #431): one small card per open house. */
+.mlsimport-open-house__card { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 10px; padding: 14px 16px; border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 12px; background: #fff; }
+.mlsimport-open-house__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; flex: 1 1 220px; }
+.mlsimport-open-house__date { font-weight: 700; }
+.mlsimport-open-house__time { opacity: 0.85; }
+.mlsimport-open-house__remarks { flex: 1 1 100%; margin: 0; }
+.mlsimport-open-house__join { margin-top: 0; }
+.mlsimport-open-house__cal { position: relative; margin-left: auto; }
+.mlsimport-open-house__cal > summary { list-style: none; cursor: pointer; padding: 6px 14px; border-radius: 8px; border: 1px solid currentColor; font-size: 14px; font-weight: 600; }
+.mlsimport-open-house__cal > summary::-webkit-details-marker { display: none; }
+.mlsimport-open-house__cal-menu { position: absolute; right: 0; z-index: 5; display: flex; flex-direction: column; min-width: 190px; margin-top: 6px; padding: 6px; border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
+.mlsimport-open-house__cal-menu a { padding: 8px 10px; border-radius: 6px; color: inherit; text-decoration: none; font-size: 14px; }
+.mlsimport-open-house__cal-menu a:hover { background: rgba(0, 0, 0, 0.06); }

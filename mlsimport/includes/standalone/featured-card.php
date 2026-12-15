@@ -42,6 +42,11 @@ function mlsimport_featured_card( int $id, int $design ): string {
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE post_id = %d", $id ) );
 
+	// VOW gate (#423): a listing this visitor may not see prints no card.
+	if ( $row && Mlsimport_Vow_Gate::hides_status( (string) $row->status ) ) {
+		return '';
+	}
+
 	// Build the shared card view model; clamp the design to the 1-6 range.
 	$v      = mlsimport_card_view( $post, $row );
 	$design = ( $design >= 1 && $design <= 6 ) ? $design : 1;

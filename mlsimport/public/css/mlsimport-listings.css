@@ -1681,3 +1681,42 @@ a.mlsimport-pager__btn:hover {
 		flex-basis: 80%;
 	}
 }
+
+/* A checkbox search field (the "Open house" filter, issue #431): the box sits
+   first, then its label, on one 40px row like the controls beside it. The base
+   input rules above give every input a 40px box with padding and a border, which
+   blew the native checkbox up; it is reset here to a small tick box. */
+.mlsimport-search__field.mlsimport-field--check,
+.mlsimport-search-form__field.mlsimport-field--check {
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	min-height: 40px;
+	cursor: pointer;
+}
+.mlsimport-field--check input[type="checkbox"] {
+	order: -1;
+	flex: 0 0 auto;
+	box-sizing: border-box;
+	width: 18px;
+	min-height: 0;
+	height: 18px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--mli-border-strong, #b8bec6);
+	border-radius: 4px;
+	background: #fff no-repeat center / 11px 9px;
+	appearance: none;
+	-webkit-appearance: none;
+	cursor: pointer;
+}
+.mlsimport-field--check input[type="checkbox"]:checked {
+	border-color: var(--mli-accent, #1a73e8);
+	background-color: var(--mli-accent, #1a73e8);
+	background-image: url( "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M1 4l3 3 5-6' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E" );
+}
+.mlsimport-field--check input[type="checkbox"]:focus-visible {
+	outline: 2px solid var(--mli-accent, #1a73e8);
+	outline-offset: 2px;
+}

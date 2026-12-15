@@ -785,6 +785,7 @@ public function mlsimportSaasPrepareToImportPerItem( $property, $itemIdArray, $t
 		'user_id'             => (int) ( $mlsimportItemOptionData['mlsimport_item_property_user'] ?? 0 ),
 		'assigned_agent_id'   => (int) ( $mlsimportItemOptionData['mlsimport_item_agent'] ?? 0 ),
 		'use_mls_agent'       => ! empty( $mlsimportItemOptionData['mlsimport_item_use_mls_agent'] ),
+		'one_term_per_value'  => ! empty( $mlsimportItemOptionData['mlsimport_item_one_term_per_value'] ),
 		'post_status'         => (string) ( $mlsimportItemOptionData['mlsimport_item_property_status'] ?? 'publish' ),
 		'field_configuration' => is_array( $mlsimportItemOptionData['mlsimport_field_configuration'] ?? null )
 			? $mlsimportItemOptionData['mlsimport_field_configuration']

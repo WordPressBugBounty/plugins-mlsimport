@@ -88,6 +88,9 @@ function mlsimport_agent_data( int $id = 0 ): array {
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- agent's own listings.
 			'meta_key'       => 'mlsimport_list_agent_id',
 			'meta_value'     => $id,
+			// Let query filters run (get_posts suppresses them), so the VOW gate
+			// (#423) leaves out listings this visitor may not see: count and grid.
+			'suppress_filters' => false,
 		)
 	);
 

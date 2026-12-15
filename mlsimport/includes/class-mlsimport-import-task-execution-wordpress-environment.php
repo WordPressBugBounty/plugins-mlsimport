@@ -335,6 +335,8 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 		// shared projection cache, keyed by the task's binding.
 		$field_configuration = mlsimport_active_field_configuration( false, mlsimport_task_mls_id( $task_id ) );
 		$use_mls_agent       = ! empty( get_post_meta( $task_id, 'mlsimport_item_use_mls_agent', true ) );
+		// Issue #434: opt-in, one Features term per value (default off).
+		$one_term_per_value  = ! empty( get_post_meta( $task_id, 'mlsimport_item_one_term_per_value', true ) );
 		$config_version      = hash(
 			'sha256',
 			wp_json_encode(
@@ -343,6 +345,7 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 					'title_format'        => $title_format,
 					'field_configuration' => $field_configuration,
 					'use_mls_agent'       => $use_mls_agent,
+					'one_term_per_value'  => $one_term_per_value,
 				)
 			)
 		);
@@ -352,6 +355,7 @@ final class Mlsimport_Import_Task_Execution_WordPress_Environment implements Mls
 			'mlsimport_item_property_user'         => $user_id,
 			'mlsimport_item_agent'                 => get_post_meta( $task_id, 'mlsimport_item_agent', true ),
 			'mlsimport_item_use_mls_agent'         => $use_mls_agent,
+			'mlsimport_item_one_term_per_value'    => $one_term_per_value,
 			'mlsimport_item_property_status'       => get_post_meta( $task_id, 'mlsimport_item_property_status', true ),
 			'mlsimport_field_configuration'        => $field_configuration,
 			'mlsimport_item_title_format'           => $title_format,

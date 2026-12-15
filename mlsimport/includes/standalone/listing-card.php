@@ -154,3 +154,24 @@ function mlsimport_card_featured_flag( $post, $row ): void {
 	echo wp_kses_post( (string) apply_filters( 'mlsimport_card_featured_flag', $html, $post, $row ) );
 }
 add_action( 'mlsimport_card_badges', 'mlsimport_card_featured_flag', 10, 2 );
+
+/**
+ * Print the "Open House" badge on a listing's card while its next Open House
+ * has not ended (issue #404). Read from the listings row ($row->open_house_end),
+ * so it costs no extra query and disappears the moment the time passes, before
+ * the hourly expiry job runs.
+ *
+ * @param WP_Post     $post The property post.
+ * @param object|null $row  The mlsimport_listings row, or null.
+ * @return void
+ */
+function mlsimport_card_open_house_badge( $post, $row ): void {
+	if ( empty( $row->open_house_end ) || (int) $row->open_house_end <= time() ) {
+		return;
+	}
+	$html = '<span class="mlsimport-featured__flag mlsimport-listing-card__featured mlsimport-listing-card__open-house">' . esc_html__( 'Open House', 'mlsimport' ) . '</span>';
+
+	/** Filter the card's "Open House" badge markup ('' hides it). @since 7.3.0 */
+	echo wp_kses_post( (string) apply_filters( 'mlsimport_card_open_house_badge', $html, $post, $row ) );
+}
+add_action( 'mlsimport_card_badges', 'mlsimport_card_open_house_badge', 11, 2 );

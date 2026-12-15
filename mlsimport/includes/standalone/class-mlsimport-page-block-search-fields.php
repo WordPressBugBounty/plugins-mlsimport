@@ -84,6 +84,9 @@ class Mlsimport_Page_Block_Search_Fields {
 		// The public MLS number off a sign or flyer (RESO ListingId, e.g. TB8541851):
 		// an exact match on the listing_id column, so it lands on that one listing.
 		'mls_number'  => array( 'control' => 'text',   'params' => array( 'listing_id' ) ),
+		// Issue #404: one checkbox, open_house=1 keeps listings with an upcoming
+		// Open House (the open_house_end column).
+		'open_house'  => array( 'control' => 'checkbox', 'params' => array( 'open_house' ) ),
 	);
 
 	/**
@@ -208,6 +211,7 @@ class Mlsimport_Page_Block_Search_Fields {
 			'dom'                  => __( 'Max Days on Market', 'mlsimport' ),
 			'subdivision'          => __( 'Subdivision', 'mlsimport' ),
 			'mls_number'           => __( 'MLS #', 'mlsimport' ),
+			'open_house'           => __( 'Open house', 'mlsimport' ),
 		);
 	}
 

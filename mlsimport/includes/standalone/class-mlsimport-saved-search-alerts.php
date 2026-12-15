@@ -146,7 +146,16 @@ class Mlsimport_Saved_Search_Alerts {
 				'page'     => 1,
 			)
 		);
-		$data = Mlsimport_Standalone_Render::prepare( $params );
+		// VOW gate (#423): match as the search's owner, so listings for registered
+		// visitors only reach an allowed account's search and never a guest's
+		// (user 0). The job's own user is restored right after.
+		$job_user = get_current_user_id();
+		wp_set_current_user( (int) $search['user_id'] );
+		try {
+			$data = Mlsimport_Standalone_Render::prepare( $params );
+		} finally {
+			wp_set_current_user( $job_user );
+		}
 		/** Filter one Saved Search's matches (posts, rows, total) before mailing. @since 7.3 */
 		$data = (array) apply_filters( 'mlsimport_alert_matches', $data, $search );
 

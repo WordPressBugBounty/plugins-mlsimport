@@ -47,6 +47,7 @@ function mlsimport_task_setting_keys(): array {
 		'mlsimport_item_title_format',
 		'mlsimport_item_agent',
 		'mlsimport_item_use_mls_agent',
+		'mlsimport_item_one_term_per_value',
 		'mlsimport_item_property_status',
 		'mlsimport_item_property_user',
 		'mlsimport_item_min_price',
@@ -102,6 +103,7 @@ function mlsimport_task_setting_keys(): array {
 function mlsimport_task_blank_keys(): array {
 	return array(
 		'mlsimport_item_use_mls_agent',
+		'mlsimport_item_one_term_per_value',
 		'mlsimport_item_standardstatus',
 		'mlsimport_item_standardstatusprotect',
 		'mlsimport_item_city',

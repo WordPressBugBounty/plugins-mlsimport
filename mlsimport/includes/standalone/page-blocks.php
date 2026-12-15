@@ -223,7 +223,7 @@ function mlsimport_page_block_results( array $args ): string {
 		$qargs['hide_search_form'] = true;
 	}
 
-	// This is the one surface that offers "Save this search" (issue #221): the flag
+	// This block offers "Save this search" (issue #221; the Half Map too, #428): the flag
 	// tells the mlsimport_results_toolbar listener to print its button here.
 	$qargs['saved_search'] = true;
 
@@ -498,6 +498,12 @@ function mlsimport_page_block_half_map( array $args ): string {
 	// Results block.
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only GET search; the query binds every value.
 	$request     = isset( $_GET ) ? wp_unslash( $_GET ) : array();
+	// A saved-search link (it carries the marker arg) must restore exactly the saved
+	// criteria: drop the block's filter and bound presets (keep only sort/paging, see
+	// Mlsimport_Saved_Search::LINK_KEEP) so a filter the visitor cleared before saving is not re-applied.
+	if ( isset( $request[ Mlsimport_Saved_Search::LINK_ARG ] ) ) {
+		$filter_args = array_intersect_key( $filter_args, array_flip( Mlsimport_Saved_Search::LINK_KEEP ) );
+	}
 	$filter_args = array_merge( $filter_args, Mlsimport_Standalone_Shortcodes::atts_to_args( $request ) );
 	if ( isset( $args['search_fields'] ) && '' !== $args['search_fields'] ) {
 		$filter_args['search_fields'] = (string) $args['search_fields'];
@@ -508,12 +514,19 @@ function mlsimport_page_block_half_map( array $args ): string {
 		$filter_args['fields_per_row'] = (string) $args['fields_per_row'];
 	}
 
+	// The Half Map is a results page too (#428), so it offers "Save this search"
+	// like the Search Results block: the flag tells the mlsimport_results_toolbar
+	// listener to print the button (it still obeys the site-wide setting). A drawn
+	// area is a hidden "polygon" input in the same search form, so it is saved with
+	// the rest of the search. The map pane drops the flag (display config only).
+	$filter_args['saved_search'] = true;
+
 	// List pane: the exact MLS listings block (filter bar + AJAX results grid).
 	$list = Mlsimport_Standalone_Render::render_grid( $filter_args );
 
 	// Map pane: the same filter as a query-mode map. The map ignores paging.
 	$params = $filter_args;
-	unset( $params['limit'], $params['page'], $params['search_fields'], $params['fields_per_row'] );
+	unset( $params['limit'], $params['page'], $params['search_fields'], $params['fields_per_row'], $params['saved_search'] );
 
 	/** Filter the Leaflet/OSM tile URL (shared with the single-property map). @since 6.3 */
 	$tile   = (string) apply_filters( 'mlsimport_map_tile_url', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png' );
@@ -810,6 +823,16 @@ function mlsimport_render_search_field( array $def, array $values = array(), str
 		$placeholder = $label;
 	}
 	// aria-label keeps the control named for assistive tech once the <span> is gone.
+	// A checkbox field (issue #431) gets the modifier that lays it out as one
+	// 40px row: box first, then its label, like the other controls' height.
+	// Taxonomy definitions have no 'control' key, so it is read safely. A
+	// checkbox keeps its caption visible even with "Hide labels" on: the caption
+	// is the only text beside the box (there is no placeholder to carry it).
+	$is_check = 'checkbox' === ( $def['control'] ?? '' );
+	if ( $is_check ) {
+		$field_class .= ' mlsimport-field--check';
+		$hide_label   = false;
+	}
 	$open = '<label class="' . esc_attr( $field_class ) . '"' . ( $hide_label ? ' aria-label="' . esc_attr( $label ) . '"' : '' ) . '>'
 		. ( $hide_label ? '' : '<span>' . esc_html( $label ) . '</span>' );
 	$ph   = '' !== $placeholder ? ' placeholder="' . esc_attr( $placeholder ) . '"' : '';
@@ -899,6 +922,14 @@ function mlsimport_render_search_field( array $def, array $values = array(), str
 			. ' autocomplete="off" data-mlsimport-location="1" />'
 			. '<ul class="mlsimport-location__list" role="listbox" hidden></ul>'
 			. '</div>'
+			. '</label>';
+	}
+
+	// A checkbox (the "Open house" field, issue #404) submits param=1 when ticked
+	// and nothing when not, so an unticked box never filters.
+	if ( 'checkbox' === $def['control'] ) {
+		return $open
+			. '<input type="checkbox" name="' . esc_attr( $param ) . '" value="1"' . ( '' !== $val( $param ) ? ' checked' : '' ) . ' />'
 			. '</label>';
 	}
 

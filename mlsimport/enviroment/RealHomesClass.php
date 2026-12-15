@@ -337,9 +337,11 @@ class RealHomesClass {
 			}
 
 			// Determine the correct remote URL
-			// Prefer a valid URL in the guid, else fall back to the stored external URL.
-			$url = filter_var( $attachment->guid, FILTER_VALIDATE_URL )
-				? $attachment->guid
+			// Prefer a valid URL in the attached file (the guid is empty for URLs
+			// over 255 characters), else fall back to the stored external URL.
+			$file = (string) get_post_meta( $attachment_id, '_wp_attached_file', true );
+			$url  = filter_var( $file, FILTER_VALIDATE_URL )
+				? $file
 				: get_post_meta( $attachment_id, 'houzez_external_url', true );
 
 			// Inject the URL and fake thumbnail size into the response
@@ -383,9 +385,11 @@ class RealHomesClass {
 		}
 
 		// Determine the remote image URL
-		// Prefer a valid URL in the guid, else the stored external URL.
-		$url = filter_var( $attachment->guid, FILTER_VALIDATE_URL )
-			? $attachment->guid
+		// Prefer a valid URL in the attached file (the guid is empty for URLs
+		// over 255 characters), else the stored external URL.
+		$file = (string) get_post_meta( $id, '_wp_attached_file', true );
+		$url  = filter_var( $file, FILTER_VALIDATE_URL )
+			? $file
 			: get_post_meta( $id, 'houzez_external_url', true );
 
 		// No URL resolved -> let WordPress handle it normally.

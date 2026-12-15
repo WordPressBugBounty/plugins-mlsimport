@@ -31,6 +31,7 @@ require_once dirname( __DIR__ ) . '/market-report/report-block.php';
 // Home comparisons share one form and delivery pipeline across page builders.
 require_once dirname( __DIR__ ) . '/home-comparison/block.php';
 require_once __DIR__ . '/class-mlsimport-property-section-assets.php';
+require_once __DIR__ . '/class-mlsimport-standalone-assets.php'; // Enqueued on page-block render (#421).
 
 /**
  * Register a page block in the manifest.
@@ -122,8 +123,11 @@ function mlsimport_render_page_block( string $slug, array $args = array() ): str
 	$html = (string) call_user_func( $registry[ $slug ]['render'], $args );
 
 	// Data-driven: a block's assets load only when it actually renders output.
+	// The standalone files (card/search/form styles, favorites, lead enhancer)
+	// too: on a non-standalone site they load only here (#421).
 	if ( '' !== $html ) {
 		Mlsimport_Property_Section_Assets::enqueue( $registry[ $slug ]['assets'] );
+		Mlsimport_Standalone_Assets::enqueue();
 	}
 
 	/** Filter a single block's markup. Dynamic by slug. @since 6.4 */

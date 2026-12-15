@@ -19,6 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/property-sections.php';
 require_once __DIR__ . '/class-mlsimport-property-section-assets.php';
+require_once __DIR__ . '/class-mlsimport-standalone-assets.php'; // Enqueued on section render (#421).
 require_once __DIR__ . '/class-mlsimport-property-lead.php';
 
 /**
@@ -86,8 +87,11 @@ function mlsimport_render_property_section( string $slug, int $id = 0, array $ar
 
 	// Data-driven: a section's assets load only when it actually renders output.
 	// Gated on the rendered markup, before filters/action slots transform it.
+	// The standalone files (lead-form enhancer, favorites Save button) too:
+	// on a non-standalone site they load only here (#421).
 	if ( '' !== $html ) {
 		Mlsimport_Property_Section_Assets::enqueue( $registry[ $slug ]['assets'] );
+		Mlsimport_Standalone_Assets::enqueue();
 	}
 
 	/** Filter a single section's markup. Dynamic by slug. @since 6.3 */
@@ -133,6 +137,8 @@ function mlsimport_register_builtin_property_sections(): void {
 		'subnav'            => array( __( 'Section Navigation', 'mlsimport' ), 'mlsimport_property_subnav', array(), array( 'mlsimport-property-subnav' ) ),
 		'breadcrumbs'       => array( __( 'Breadcrumbs', 'mlsimport' ), 'mlsimport_property_breadcrumbs' ),
 		'overview'          => array( __( 'Overview', 'mlsimport' ), 'mlsimport_property_overview' ),
+		// Open Houses (#404): upcoming open houses + the feed's listing agent.
+		'open_houses'       => array( __( 'Open Houses', 'mlsimport' ), 'mlsimport_property_open_houses' ),
 		'features'          => array( __( 'Features', 'mlsimport' ), 'mlsimport_property_features' ),
 
 		// Containers — each renders an ordered list of ANY registered sections.

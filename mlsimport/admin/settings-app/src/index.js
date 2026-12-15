@@ -412,6 +412,9 @@ function sectionsCatalog( id ) {
 	if ( 'overview' === id ) {
 		return window.mlsimportOverviewFields || [];
 	}
+	if ( 'vow_statuses' === id ) {
+		return window.mlsimportVowStatuses || [];
+	}
 	return window.mlsimportSections || [];
 }
 

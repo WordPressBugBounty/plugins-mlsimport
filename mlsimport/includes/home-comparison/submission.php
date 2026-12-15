@@ -40,6 +40,9 @@ function mlsimport_home_comparison_submit( array $input, int $mls_id ) {
         if ( is_wp_error( $point ) ) { return $point; }
         $clean = array_merge( $clean, $point );
     }
+    // Who asked: the report is built later in a background job, and the VOW
+    // gate (#423) keeps sold homes out of a report for a visitor who may not see them.
+    $clean['user_id'] = get_current_user_id();
     $id = as_enqueue_async_action( 'mlsimport_home_comparison_send', array( $clean, $mls_id ), 'mlsimport-home-comparison' );
     if ( ! $id ) { return new WP_Error( 'comparison_queue', __( 'We could not queue your report. Please try again.', 'mlsimport' ) ); }
     do_action( 'mlsimport_property_lead_submitted', $clean + array( 'lead_type' => 'home_comparison' ), 0 );

@@ -398,11 +398,16 @@
 			map.setView( [ 0, 0 ], 2 );
 		}
 
+		// Counts pane reveals (invalidate() calls). refresh() tags each request with the
+		// value current when it was sent; a whole response from an older epoch is discarded.
+		var revealEpoch = 0;
 		/**
 		 * Fetch and render markers/clusters for the current viewport.
 		 * @param {boolean} refit When true, refit to the server's overall bounds.
 		 */
 		var refresh = function ( refit ) {
+			// Remember which reveal epoch this request belongs to (see revealEpoch).
+			var epoch = revealEpoch;
 			// Current viewport edges → the request bbox.
 			var bounds = map.getBounds();
 			fetchViewport( cfg, filters, {
@@ -411,6 +416,13 @@
 				lngMin: bounds.getWest(),
 				lngMax: bounds.getEast()
 			}, map.getZoom(), function ( data ) {
+				// A response requested BEFORE the pane was last revealed is stale: every
+				// invalidate() (reveal) issues its own fresh refresh(), so drop it before it
+				// touches ANY visible state (markers, zoom notice, camera). Otherwise an old
+				// empty answer landing after the newer one would wipe the visible pins.
+				if ( epoch !== revealEpoch ) {
+					return;
+				}
 				// Clear the previous render and reflect the zoom-in state.
 				layer.clearLayers();
 				setZoomNotice( node, data.type === 'zoom_in' );
@@ -423,6 +435,7 @@
 				}
 				// After a filter change, refit to the filter's overall bounds; the
 				// follow-up moveend reloads markers for the new viewport.
+				// (Stale responses were dropped above, so this one belongs to the current reveal.)
 				if ( refit && data.bounds ) {
 					map.fitBounds(
 						[ [ data.bounds.lat_min, data.bounds.lng_min ], [ data.bounds.lat_max, data.bounds.lng_max ] ],
@@ -444,6 +457,10 @@
 		// Dedicated layer for the in-progress / finished drawn shape.
 		var drawLayer   = L.layerGroup().addTo( map );
 		var drawSession = null;
+		// Bounds of a restored area that still has to be fitted because the map was
+		// hidden (zero size) when it was restored. Consumed by the first invalidate()
+		// that finds the map visible; null when nothing is waiting.
+		var pendingAreaFit = null;
 
 		/** Cancel any active draw session and wipe the drawn shape. */
 		function clearDraw() {
@@ -519,6 +536,35 @@
 			} };
 		}
 
+		/**
+		 * Show an already-known area outline (a saved search's polygon on page load,
+		 * or the active area restored after a cancelled redraw). Replaces whatever is
+		 * on the draw layer; does not start a draw session.
+		 * @param {Array}   coords Ring as [{lat,lng}]; fewer than 3 points draws nothing.
+		 * @param {boolean} fit    When true, also move the camera to the shape (page
+		 *                         load: the saved area may be far from the start
+		 *                         point). False keeps the current view (cancelled redraw).
+		 */
+		function showArea( coords, fit ) {
+			clearDraw();
+			if ( ! coords || coords.length < 3 ) {
+				return;
+			}
+			var pts = coords.map( function ( p ) {
+				return L.latLng( p.lat, p.lng );
+			} );
+			var shape = L.polygon( pts, { color: '#2563eb', weight: 2, fillColor: '#2563eb', fillOpacity: 0.08 } ).addTo( drawLayer );
+			if ( fit ) {
+				// Hidden pane (mobile List/Map toggle): fitting a zero-size map gives a
+				// wrong zoom, so remember the bounds and fit on first reveal instead.
+				if ( map.getSize().x > 0 && map.getSize().y > 0 ) {
+					map.fitBounds( shape.getBounds(), { padding: [ 30, 30 ] } );
+				} else {
+					pendingAreaFit = shape.getBounds();
+				}
+			}
+		}
+
 		// Handle for a coordinator (Half Map): push new filters and refit, fix the
 		// map size after its container was revealed (mobile List/Map toggle), or run
 		// the polygon drawer.
@@ -528,13 +574,28 @@
 				refresh( true );
 			},
 			invalidate: function () {
+				// New reveal epoch: any refit response still in flight is now stale.
+				revealEpoch++;
 				// Revealed from a hidden pane (mobile toggle): resize, then refit to
 				// the filter so the map isn't stuck on the zero-size initial view.
 				map.invalidateSize();
-				refresh( true );
+				// A restored area waiting for its first sized view: fit it now and do NOT
+				// refit to the listing bounds (that would override the area). Later
+				// reveals have no pending fit, so they keep the visitor's zoom/refit as before.
+				if ( pendingAreaFit && map.getSize().x > 0 && map.getSize().y > 0 ) {
+					var area = pendingAreaFit;
+					pendingAreaFit = null;
+					map.fitBounds( area, { padding: [ 30, 30 ] } );
+					refresh( false );
+					return;
+				}
+				// An area is shown (restored or drawn): later reveals keep the visitor's
+				// camera, so reload markers only. With no area, refit to the listings.
+				refresh( drawLayer.getLayers().length === 0 );
 			},
 			startDraw: startDraw,
-			clearDraw: clearDraw
+			clearDraw: clearDraw,
+			showArea: showArea
 		};
 	}
 

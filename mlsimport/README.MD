@@ -4,7 +4,7 @@ Tags: idx, idx-plugin, mls, real-estate, wordpress-idx
 Requires at least: 5.2
 Tested up to: 7.1.1
 Requires PHP: 8.0
-Stable tag: 7.2.10
+Stable tag: 7.2.11
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -178,6 +178,12 @@ In standalone (theme-agnostic) mode, the plugin renders its own search, cards, h
 See `docs/standalone-hooks-guide.md` for the detailed guide (a worked example for every hook), `docs/standalone-hooks.md` for the at-a-glance signature tables, `includes/standalone/mlsimport-hooks.php` for the canonical machine-readable list, and `docs/adr/0006-standalone-hook-conventions.md` for the naming/argument conventions. Themes override templates by copying them into a `mlsimport/` sub-directory (the WooCommerce pattern).
 
 == Changelog ==
+= 7.2.11 =
+* New for standalone sites: sold listings for registered visitors only. Some MLS agreements (VOW data feeds, such as TRREB / PropTx sold data) allow sold listings only for visitors who registered and accepted Terms of Use. Turn it on under MLS Import Design Settings > Registered Visitors and choose the statuses (Closed by default). Visitors who are not logged in do not see those listings anywhere on the site, and opening one shows a Log in / Register page. The WordPress registration form asks them to accept your Terms of Use.
+* Security: only administrators can now add, edit or delete MLS listings, agents, saved searches and listing categories. Before, Contributors, Authors and Editors could create and change listings and agents.
+* Fixed: photos whose web address is longer than 255 characters were skipped during import. Spark is making some photo addresses longer, up to 350 characters, and these photos now import.
+* Faster pages on WpResidence, Houzez and the other supported themes: the files for MLSImport's own search, listing grid and favorites no longer load on every page. They load only on pages that use an MLSImport shortcode, block or widget.
+
 = 7.2.10 =
 * Fixed: the hourly sync failed on every run for ConnectMLS (SABOR), Rapattoni, Utah and Paragon feeds with "Your MLS rejected this task's filters", while manual imports worked. The sync now sends the last-update time in the format these MLSes accept.
 * Fixed: the search field labels (Property Type, Price, Living Area, Max Days on Market and the rest) can now be translated. They show in Loco Translate and in your language files.

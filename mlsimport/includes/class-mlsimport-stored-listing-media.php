@@ -27,10 +27,12 @@ final class Mlsimport_Stored_Listing_Media {
 	 * @return array<string, mixed> Changed flag, old/new IDs, featured ID, warnings.
 	 */
 	public function stage( int $listing_id, array $media ): array {
-		$old_ids  = $this->existing_attachment_ids( $listing_id );
+		$old_ids = $this->existing_attachment_ids( $listing_id );
+		// Each saved photo's remote URL is its attached file (see the insert
+		// below), not the guid: the guid is empty for URLs over 255 characters.
 		$old_urls = array_map(
 			static function ( $attachment_id ): string {
-				return (string) get_post_field( 'guid', $attachment_id );
+				return (string) get_post_meta( $attachment_id, '_wp_attached_file', true );
 			},
 			$old_ids
 		);
@@ -72,9 +74,14 @@ final class Mlsimport_Stored_Listing_Media {
 		$order_one_id   = 0;
 		foreach ( $photos as $photo ) {
 			$url = (string) $photo['MediaURL'];
+			// The remote URL itself is stored as the attached file (post meta,
+			// no length limit); that is where every reader takes it from.
+			// The guid column is varchar(255): a longer URL (Spark sends up to
+			// 350 characters) makes WordPress refuse the whole row, so such a
+			// photo gets no guid and WordPress fills in its default one.
 			$attachment_id = wp_insert_attachment(
 				array(
-					'guid'           => $url,
+					'guid'           => strlen( $url ) <= 255 ? $url : '',
 					'post_status'    => 'inherit',
 					'post_content'   => '',
 					'post_parent'    => $listing_id,

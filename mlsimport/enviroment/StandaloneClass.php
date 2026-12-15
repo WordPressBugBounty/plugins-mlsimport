@@ -214,6 +214,12 @@ class StandaloneClass {
 						$terms[] = $term_id;
 					}
 				}
+			} else {
+				// Keep the terms the field mapping produced for this taxonomy
+				// (issue #434): this write replaces the taxonomy, and the built-in
+				// map alone would drop e.g. a BuildingFeatures term.
+				$mapped = (array) ( $context['taxonomies'][ $taxonomy ] ?? array() );
+				$terms  = array_values( array_unique( array_merge( $terms, $mapped ) ) );
 			}
 			wp_set_object_terms( $property_id, $terms, $taxonomy, false );
 		}

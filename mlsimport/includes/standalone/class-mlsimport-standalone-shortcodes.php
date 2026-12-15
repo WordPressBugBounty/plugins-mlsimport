@@ -41,6 +41,8 @@ class Mlsimport_Standalone_Shortcodes {
 		'subdivision',
 		// The "MLS #" search box: the public MLS number, matched exactly.
 		'listing_id',
+		// Issue #404: listings with an upcoming Open House.
+		'open_house',
 		'list_date_min',
 		'location',
 		'city',

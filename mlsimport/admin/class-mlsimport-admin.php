@@ -680,6 +680,20 @@ class Mlsimport_Admin {
 			);
 		}
 
+		// The VOW gate's status on/off list reads its own catalog (the RESO
+		// statuses Mlsimport_Vow_Gate can hide from visitors who are not registered).
+		if ( class_exists( 'Mlsimport_Vow_Gate' ) ) {
+			$vow_statuses = array();
+			foreach ( Mlsimport_Vow_Gate::status_catalog() as $slug => $label ) {
+				$vow_statuses[] = array( 'slug' => $slug, 'label' => $label );
+			}
+			wp_add_inline_script(
+				'mlsimport-standalone-settings',
+				'window.mlsimportVowStatuses = ' . wp_json_encode( $vow_statuses ) . ';',
+				'before'
+			);
+		}
+
 		// The saved MLS logo's preview URL, so the media control can show the
 		// current image before the user opens the picker.
 		if ( function_exists( 'mlsimport_standalone_mls_logo_url' ) ) {
@@ -2059,6 +2073,18 @@ class Mlsimport_Admin {
 			</fieldset>
 			<?php endif; ?>
 
+			<?php $mlsimportItemOneTerm = get_post_meta($postId, 'mlsimport_item_one_term_per_value', true); ?>
+			<fieldset class="mlsimport-fieldset">
+				<label class="mlsimport-label" for="mlsimport_item_one_term_per_value">
+					<?php esc_html_e('Features terms', 'mlsimport'); ?>
+				</label>
+				<p class="mlsimport-exp"><?php esc_html_e('Off: a multi-value field mapped to a taxonomy (Parking Features, Lot Features...) becomes one term with the field name in front and all values joined. On: each value becomes its own term, with no field name in front and no duplicates. Applies the next time a listing is written.', 'mlsimport'); ?></p>
+				<label class="mlsimport-switch">
+					<input type="checkbox" id="mlsimport_item_one_term_per_value" name="mlsimport_item_one_term_per_value" value="1" <?php checked('1', (string) $mlsimportItemOneTerm); ?> />
+					<?php esc_html_e('One Features term per value', 'mlsimport'); ?>
+				</label>
+			</fieldset>
+
 			<?php
 			$mlsimportItemPropertyStatus = esc_html(get_post_meta($postId, 'mlsimport_item_property_status', true));
 			if ('' === $mlsimportItemPropertyStatus) {
@@ -2473,6 +2499,29 @@ public function mlsimport_saas_start_doing_reconciliation() {
 		$method = 'reconciliation' . ( (int) $mls_id > 0 ? '?mls_id=' . (int) $mls_id : '' );
 		$answer = $this->theme_importer->globalApiRequestCurlSaas( $method, array(), 'GET' );
 		return $answer;
+	}
+
+	/**
+	 * Ask the MLS, live, which of these ListingKeys it still has (#420).
+	 *
+	 * POST /listings with check_keys runs the SaaS key check: the same
+	 * sign-in and entitlement gate as an import, the daily snapshot's status
+	 * rule, and nothing imported. The answer is
+	 * {success, mls_id, found: [live keys]}, or an error.
+	 *
+	 * @param int                $mls_id Connection the keys belong to.
+	 * @param array<int, string> $keys   At most 500 ListingKeys.
+	 * @return array|string The decoded answer, or an error string.
+	 */
+	public function mlsimport_saas_check_listings( $mls_id, array $keys ) {
+		return $this->theme_importer->globalApiRequestCurlSaas(
+			'listings',
+			array(
+				'mls_id'     => (int) $mls_id,
+				'check_keys' => array_values( $keys ),
+			),
+			'POST'
+		);
 	}
 
 	/**
@@ -3136,7 +3185,7 @@ public function mlsimport_saas_start_doing_reconciliation() {
 			),
 			'CustomParameters'                      => array(
 				'label'       => esc_html__( 'Custom parameters', 'mlsimport' ),
-				'description' => esc_html__( 'Add raw query fragment parameters (for example: $filter=WaterfrontYN eq true). They will be forwarded to the RESO API request.', 'mlsimport' ),
+				'description' => esc_html__( 'Add a filter condition (for example: WaterfrontYN eq true). It will be forwarded to the RESO API request.', 'mlsimport' ),
 				'type'        => 'input',
 				'multiple'    => 'no',
 			),

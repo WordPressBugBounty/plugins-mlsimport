@@ -28,6 +28,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string Query string beginning with '?'.
  */
 function mlsimport_live_build_query( array $params, array $config ): string {
+	// VOW gate (#423): never ask the MLS for a status this visitor may not see.
+	// An emptied list falls back to each dialect's Active baseline.
+	if ( ! empty( $params['status'] ) && class_exists( 'Mlsimport_Vow_Gate' ) ) {
+		$params['status'] = Mlsimport_Vow_Gate::visible_statuses( (array) $params['status'] );
+	}
 	// Resolve one adapter and let it supply the provider-specific query rules.
 	$type = isset( $config['type'] ) ? strtolower( (string) $config['type'] ) : '';
 	return Mlsimport_Provider_Family::adapter( $type, $config['mls_id'] ?? 0 )

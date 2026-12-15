@@ -116,6 +116,11 @@ class Mlsimport_Standalone_Row {
 		// is read from the post here — the one point import, reindex and the edit
 		// screen all pass through. A re-import therefore keeps a listing featured.
 		$row['featured']    = '1' === (string) get_post_meta( $post_id, 'mlsimport_featured', true ) ? 1 : 0;
+		// When the next Open House ends (issue #404), from the post like featured:
+		// Open Houses are saved after this row is written, and the hourly expiry
+		// job changes them later, so mlsimport-open-houses-hooks.php also copies
+		// each change of the meta into the row.
+		$row['open_house_end'] = (int) get_post_meta( $post_id, 'mlsimport_open_house_next_end', true );
 
 		/** Filter the flat-table row before write. @since 6.3 */
 		$row = (array) apply_filters( 'mlsimport_listings_row', $row, $post_id, $listing_key );

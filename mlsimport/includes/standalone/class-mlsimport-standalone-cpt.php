@@ -200,6 +200,9 @@ class Mlsimport_Standalone_Cpt {
 					'show_ui'      => $show_ui,
 					'show_in_menu' => $show_ui,
 					'show_in_rest' => true,
+					// #426: own caps, administrators only (see mlsimport-admin-caps.php).
+					'capability_type' => array( 'mlsimport_property', 'mlsimport_properties' ),
+					'map_meta_cap'    => true,
 					'menu_icon'    => $menu_icon,
 					'has_archive'  => $standalone,
 					'rewrite'      => $standalone ? array( 'slug' => self::property_slug() ) : false,
@@ -221,6 +224,8 @@ class Mlsimport_Standalone_Cpt {
 					'show_ui'      => $show_ui,
 					'show_in_menu' => $show_ui,
 					'show_in_rest' => true,
+					'capability_type' => array( 'mlsimport_agent', 'mlsimport_agents' ),
+					'map_meta_cap'    => true,
 					'menu_icon'    => $menu_icon,
 					'has_archive'  => $standalone,
 					// Core keys rewrite generation off this arg, not off 'public'.
@@ -231,6 +236,11 @@ class Mlsimport_Standalone_Cpt {
 				)
 			)
 		);
+
+		// The filters above may widen the caps on purpose; grant whatever the
+		// final registration resolved to, to administrators only.
+		mlsimport_grant_admin_post_type_caps( 'mlsimport_property' );
+		mlsimport_grant_admin_post_type_caps( 'mlsimport_agent' );
 
 		/** Filter the standalone taxonomy list (slug => label). @since 6.3 */
 		$taxonomies = self::taxonomy_labels();
@@ -250,6 +260,9 @@ class Mlsimport_Standalone_Cpt {
 						// Core keys rewrite generation off this arg, not off 'public'.
 						'rewrite'      => $standalone,
 						'hierarchical' => false,
+						// #426: terms follow the listing boundary (administrators only),
+						// not core's manage_categories / edit_posts.
+						'capabilities' => array_fill_keys( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ), 'edit_mlsimport_properties' ),
 						'labels'       => array( 'name' => $label ),
 					),
 					$taxonomy

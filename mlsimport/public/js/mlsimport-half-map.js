@@ -176,6 +176,37 @@
 		var drawing   = false;
 
 		/**
+		 * Draw the outline of the area currently held by the form (if any) and keep
+		 * the Clear button visible while a boundary is active. Used on page load (a
+		 * saved-search link) and after a cancelled redraw, so the visible outline
+		 * always matches what the search really uses.
+		 *
+		 * @param {boolean} fit True on page load: also move the map to the area (it
+		 *                      may be far from the start point). False after a
+		 *                      cancelled redraw: keep the visitor's current zoom.
+		 */
+		function showActiveArea( fit ) {
+			var raw = polygonInput( form ).value.trim();
+			if ( ! raw ) {
+				return;
+			}
+			// "lng lat,lng lat,..." back to [{lat,lng}].
+			var ring = raw.split( ',' ).map( function ( pair ) {
+				var xy = pair.trim().split( /\s+/ );
+				return { lat: parseFloat( xy[ 1 ] ), lng: parseFloat( xy[ 0 ] ) };
+			} ).filter( function ( p ) {
+				return ! isNaN( p.lat ) && ! isNaN( p.lng );
+			} );
+			var handle = mapHandle( root );
+			if ( handle && handle.showArea ) {
+				handle.showArea( ring, fit );
+			}
+			if ( clearBtn ) {
+				clearBtn.classList.remove( 'is-hidden' );
+			}
+		}
+
+		/**
 		 * Return the start button to its idle (not-drawing) appearance.
 		 */
 		function resetStart() {
@@ -194,6 +225,8 @@
 			if ( drawing ) {
 				handle.clearDraw();
 				resetStart();
+				// The form still holds the previous area: bring its outline back.
+				showActiveArea( false );
 				return;
 			}
 			// Enter drawing mode and swap the button to its "drawing" label.
@@ -215,6 +248,9 @@
 				submitForm( form );
 			} );
 		} );
+
+		// On load: an area already in the form (saved-search link) is drawn now.
+		showActiveArea( true );
 
 		// Clear button erases the drawn shape and re-runs the search.
 		if ( clearBtn ) {

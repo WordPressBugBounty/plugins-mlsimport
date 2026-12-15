@@ -103,6 +103,14 @@ function mlsimport_live_template_include( $template ) {
 		return get_404_template();
 	}
 
+	// VOW gate (#423): a live listing this visitor may not see goes to the gate
+	// page (no listing data there), like a stored one.
+	if ( class_exists( 'Mlsimport_Vow_Gate' ) && Mlsimport_Vow_Gate::hides_status( (string) ( $record['StandardStatus'] ?? '' ) ) ) {
+		nocache_headers();
+		wp_safe_redirect( Mlsimport_Vow_Gate_Page::gate_url( 0, $key ) );
+		exit;
+	}
+
 	mlsimport_live_current_record( $record );
 	return MLSIMPORT_PLUGIN_PATH . 'templates/live/single-mlsimport-property-live.php';
 }

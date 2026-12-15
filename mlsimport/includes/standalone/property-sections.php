@@ -2652,23 +2652,39 @@ function mlsimport_property_subnav( int $id = 0, array $args = array() ): string
 		return '';
 	}
 
-	// label => anchor target id (the section's sanitized anchor). The field
-	// sections are asked what they actually render, so the nav never offers a jump
-	// link to a section that isn't on the page.
-	$items = array_merge(
-		array(
-			__( 'Overview', 'mlsimport' )    => 'mlsimport-section-overview',
-			__( 'Description', 'mlsimport' ) => 'mlsimport-section-description',
-			__( 'Tour', 'mlsimport' )        => 'mlsimport-section-virtual-tour',
-			__( 'Map', 'mlsimport' )         => 'mlsimport-section-map',
-		),
-		mlsimport_property_subnav_field_items( (int) $data['id'] ),
-		array(
-			__( 'Features', 'mlsimport' ) => 'mlsimport-section-features',
-			__( 'Mortgage', 'mlsimport' ) => 'mlsimport-section-calculator',
-			__( 'Agent', 'mlsimport' )    => 'mlsimport-section-agent',
-		)
+	// label => anchor target id (the section's sanitized anchor).
+	// The bar follows the page: sections are listed in the order saved under
+	// Design Settings -> Property Page -> Arrange Sections (#438), so moving a
+	// section on the page moves its link too. Disabled sections never appear.
+	// Step 1: the links this bar can offer, keyed by section slug.
+	$fixed = array(
+		'overview'     => array( __( 'Overview', 'mlsimport' ), 'mlsimport-section-overview' ),
+		'description'  => array( __( 'Description', 'mlsimport' ), 'mlsimport-section-description' ),
+		'virtual_tour' => array( __( 'Tour', 'mlsimport' ), 'mlsimport-section-virtual-tour' ),
+		'map'          => array( __( 'Map', 'mlsimport' ), 'mlsimport-section-map' ),
+		'features'     => array( __( 'Features', 'mlsimport' ), 'mlsimport-section-features' ),
+		'calculator'   => array( __( 'Mortgage', 'mlsimport' ), 'mlsimport-section-calculator' ),
+		'agent_card'   => array( __( 'Agent', 'mlsimport' ), 'mlsimport-section-agent' ),
 	);
+	// "Open house" only when the listing has an upcoming one (#431).
+	if ( ! empty( mlsimport_open_houses_upcoming( (int) $data['id'] ) ) ) {
+		$fixed['open_houses'] = array( __( 'Open house', 'mlsimport' ), 'mlsimport-section-open-houses' );
+	}
+	// Field sections (Interior, Exterior ...) only when they have data: the
+	// helper returns title => anchor, so match them back to their slug.
+	$field_anchors = mlsimport_property_subnav_field_items( (int) $data['id'] );
+	foreach ( mlsimport_property_field_section_titles() as $slug => $title ) {
+		if ( isset( $field_anchors[ $title ] ) ) {
+			$fixed[ $slug ] = array( $title, $field_anchors[ $title ] );
+		}
+	}
+	// Step 2: walk the page order and keep the links whose section is enabled.
+	$items = array();
+	foreach ( mlsimport_standalone_active_sections() as $slug ) {
+		if ( isset( $fixed[ $slug ] ) ) {
+			$items[ $fixed[ $slug ][0] ] = $fixed[ $slug ][1];
+		}
+	}
 	/** Filter the sub-nav items (label => anchor id). @since 6.4 */
 	$items = (array) apply_filters( 'mlsimport_property_subnav_items', $items, $id );
 

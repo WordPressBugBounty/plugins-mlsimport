@@ -234,9 +234,11 @@ class HouzezClass {
 				return $response;
 			}
 
-			// Determine the correct remote URL
-			$url = filter_var( $attachment->guid, FILTER_VALIDATE_URL )
-				? $attachment->guid
+			// Determine the correct remote URL: the attached file holds it (the
+			// guid is empty for URLs over 255 characters), else the external URL.
+			$file = (string) get_post_meta( $attachment_id, '_wp_attached_file', true );
+			$url  = filter_var( $file, FILTER_VALIDATE_URL )
+				? $file
 				: get_post_meta( $attachment_id, 'houzez_external_url', true );
 
 			// Inject the URL and fake thumbnail size into the response
@@ -269,7 +271,7 @@ class HouzezClass {
 	 *
 	 * Step by step:
 	 * 1. Leave every attachment that is not an MLS photo to WordPress.
-	 * 2. Find the remote URL (the guid, else the saved external URL).
+	 * 2. Find the remote URL (the attached file, else the saved external URL).
 	 * 3. Report the width and height of the requested size (see
 	 *    requested_image_size()); the file itself is always the full MLS photo.
 	 *
@@ -289,9 +291,11 @@ class HouzezClass {
 			return false;
 		}
 
-		// Step 2: the remote image URL.
-		$url = filter_var( $attachment->guid, FILTER_VALIDATE_URL )
-			? $attachment->guid
+		// Step 2: the remote image URL, kept as the attached file (the guid is
+		// empty for URLs over 255 characters), else the external URL.
+		$file = (string) get_post_meta( $id, '_wp_attached_file', true );
+		$url  = filter_var( $file, FILTER_VALIDATE_URL )
+			? $file
 			: get_post_meta( $id, 'houzez_external_url', true );
 
 		if ( ! $url ) {

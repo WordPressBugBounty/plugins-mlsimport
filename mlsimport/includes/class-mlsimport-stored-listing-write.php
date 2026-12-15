@@ -406,7 +406,8 @@ final class Mlsimport_Stored_Listing_Write {
 				$property,
 				is_array( $settings['field_configuration'] ?? null )
 					? $settings['field_configuration']
-					: array()
+					: array(),
+				! empty( $settings['one_term_per_value'] )
 			);
 			if ( ! $this->environment->write_required_data( $listing_id, $property, $field_projection, $settings ) ) {
 				throw new RuntimeException( 'Required listing data could not be saved.' );
@@ -420,6 +421,10 @@ final class Mlsimport_Stored_Listing_Write {
 				'assigned_agent_id' => (int) ( $settings['assigned_agent_id'] ?? 0 ),
 				'use_mls_agent'     => ! empty( $settings['use_mls_agent'] ),
 				'fields'            => $field_projection['theme_fields'],
+				// Mapped taxonomy terms of this write, so an adapter that replaces a
+				// taxonomy keeps them (issue #434). Only with "One Features term per
+				// value" on: with it off the adapter input stays what it always was.
+				'taxonomies'        => ! empty( $settings['one_term_per_value'] ) ? $field_projection['taxonomies'] : array(),
 				'field_configuration' => is_array( $settings['field_configuration'] ?? null )
 					? $settings['field_configuration']
 					: array(),

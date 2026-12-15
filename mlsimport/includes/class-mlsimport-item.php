@@ -174,7 +174,7 @@ class Mlsimport_Item {
 
 		// Dedicated capability type: only administrators receive the caps.
 		if ( ! empty( $fields['map_meta_cap'] ) ) {
-			$this->grant_admin_capabilities( $fields['slug'] );
+			mlsimport_grant_admin_post_type_caps( $fields['slug'] );
 		}
 
 		/**
@@ -189,37 +189,6 @@ class Mlsimport_Item {
 	}
 
 
-
-	/**
-	 * Grant a post type's primitive capabilities to the administrator role.
-	 *
-	 * Import Tasks use a dedicated capability type so ordinary post
-	 * capabilities (author/editor) never reach them; the caps therefore have
-	 * to be granted explicitly, and only administrators get them. Meta caps
-	 * (edit_post/read_post/delete_post) are skipped — map_meta_cap resolves
-	 * those to the primitives at check time. Idempotent: roles are only
-	 * written when a capability is actually missing.
-	 *
-	 * @param string $slug Registered post type slug.
-	 * @return void
-	 */
-	private function grant_admin_capabilities( $slug ) {
-		$role      = get_role( 'administrator' );
-		$post_type = get_post_type_object( $slug );
-		if ( ! $role || ! $post_type ) {
-			return;
-		}
-
-		$meta_caps = array( 'edit_post', 'read_post', 'delete_post' );
-		foreach ( (array) $post_type->cap as $core_cap => $capability ) {
-			if ( in_array( $core_cap, $meta_caps, true ) || 'read' === $capability ) {
-				continue;
-			}
-			if ( ! $role->has_cap( $capability ) ) {
-				$role->add_cap( $capability );
-			}
-		}
-	}
 
 	/**
 	 * Assign capabilities to users

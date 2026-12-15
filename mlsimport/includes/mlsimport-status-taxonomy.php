@@ -94,5 +94,16 @@ function mlsimport_read_property_status( $property_id, $taxonomy_map = array() )
 	}
 
 	// Use the first term's name as the status, normalized for comparison.
-	return mlsimport_normalize_status_enum( $terms[0]->name );
+	// Skip the plugin's own "Open House" label (Mlsimport_Open_Houses::LABEL):
+	// it shares this taxonomy with the MLS status on WpResidence and Houzez but
+	// is not a status. Terms come sorted by name, so on a Pending listing it
+	// would otherwise be read first. Compared normalized: a site may already
+	// have the term spelled "open house", and WordPress reuses it for our label.
+	foreach ( $terms as $term ) {
+		$status = mlsimport_normalize_status_enum( $term->name );
+		if ( 'openhouse' !== $status ) {
+			return $status;
+		}
+	}
+	return '';
 }

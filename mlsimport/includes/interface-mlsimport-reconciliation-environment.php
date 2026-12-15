@@ -61,6 +61,20 @@ interface Mlsimport_Reconciliation_Environment {
 	public function read_managed_listings(): array;
 
 	/**
+	 * Ask the MLS, live, which of these ListingKeys it still has (#420).
+	 *
+	 * Called only with the keys the clean-up is about to delete, using the
+	 * same status rule as the daily snapshot. The snapshot can be almost a
+	 * day old, so a listing renewed since it was made is live again.
+	 *
+	 * @param array<int, string> $listing_keys Keys planned for deletion.
+	 * @return array<int, string> The keys the MLS still has.
+	 * @throws Throwable When the MLS could not be asked; the caller then
+	 *                   deletes nothing.
+	 */
+	public function check_listings( array $listing_keys ): array;
+
+	/**
 	 * Delete one planned Managed Listing and record successful activity.
 	 *
 	 * @param int    $listing_id  Property post ID.

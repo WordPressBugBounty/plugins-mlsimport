@@ -33,9 +33,11 @@ final class Mlsimport_Stored_Listing_Fields {
 	 *
 	 * @param array<string, mixed> $property      Incoming raw MLS property.
 	 * @param array<string, mixed> $configuration Active Field Configuration.
+	 * @param bool                 $one_term_per_value Task option "One Features term per
+	 *                                                 value" (issue #434, default off).
 	 * @return array<string, array<mixed>> Common and adapter field groups.
 	 */
-	public function prepare( array $property, array $configuration ): array {
+	public function prepare( array $property, array $configuration, bool $one_term_per_value = false ): array {
 		$result = array(
 			'post_meta'    => array(),
 			'taxonomies'   => array(),
@@ -84,6 +86,21 @@ final class Mlsimport_Stored_Listing_Fields {
 			}
 
 			$taxonomy = trim( (string) ( $taxonomy_map[ $field ] ?? '' ) );
+			if ( '' !== $taxonomy && $one_term_per_value ) {
+				// Option on (issue #434): split the joined value on commas into
+				// one clean term per value - no field-label prefix, trimmed,
+				// duplicates dropped (also across fields of the same taxonomy).
+				// Array values keep their elements whole ("Elevator, Passenger" is
+				// one value); only a comma-delimited string is split.
+				$pieces = is_array( $raw_value ) ? array_map( 'strval', array_values( $raw_value ) ) : explode( ',', $value );
+				foreach ( $pieces as $part ) {
+					$part = trim( $part );
+					if ( '' !== $part && ! in_array( $part, $result['taxonomies'][ $taxonomy ] ?? array(), true ) ) {
+						$result['taxonomies'][ $taxonomy ][] = $part;
+					}
+				}
+				continue;
+			}
 			if ( '' !== $taxonomy ) {
 				$label = trim( (string) ( $labels[ $field ] ?? '' ) );
 				if ( 'none' === strtolower( $label ) ) {
@@ -173,7 +190,14 @@ final class Mlsimport_Stored_Listing_Fields {
 			$width  = trim( (string) ( $room['RoomWidth'] ?? '' ) );
 			$units  = trim( (string) ( $room['RoomLengthWidthUnits'] ?? '' ) );
 			$size   = '' !== $length && '' !== $width ? $length . ' x ' . $width : $length . $width;
-			if ( '' !== $size ) {
+			// Some feeds (REALTOR.ca DDF) leave RoomLength/RoomWidth empty and
+			// send the size only as one ready-made string in RoomDimensions,
+			// e.g. "14.00 Ft x 18.17 Ft". It already carries its own units, so
+			// it is used as is and RoomLengthWidthUnits is not appended.
+			$dimensions = trim( (string) ( $room['RoomDimensions'] ?? '' ) );
+			if ( '' === $size && '' !== $dimensions ) {
+				$details[] = $dimensions;
+			} elseif ( '' !== $size ) {
 				$details[] = trim( $size . ' ' . $units );
 			} elseif ( '' !== $units ) {
 				$details[] = $units;

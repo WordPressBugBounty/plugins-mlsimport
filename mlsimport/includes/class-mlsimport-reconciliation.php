@@ -55,8 +55,12 @@ final class Mlsimport_Reconciliation {
 	 *    kept when it is in the snapshot, or when it was imported after the
 	 *    snapshot's made_at time (#414: the daily list cannot contain a
 	 *    listing that came on the market after it was made).
-	 * 6. Apply planned deletions and return observable counts.
-	 * 7. Always release the lock.
+	 * 6. Ask the MLS, live, about the listings planned for deletion (#420)
+	 *    and keep the ones it still has: the snapshot can be almost a day old,
+	 *    and a listing renewed since it was made is live again. When the MLS
+	 *    cannot be asked, abort with no deletions.
+	 * 7. Apply planned deletions and return observable counts.
+	 * 8. Always release the lock.
 	 *
 	 * @return array<string, int|string> Structured Reconciliation Outcome.
 	 */
@@ -188,6 +192,33 @@ final class Mlsimport_Reconciliation {
 						? 'absent_import_task_missing'
 						: 'absent_unprotected',
 				);
+			}
+
+			// Ask the MLS before deleting (#420). The snapshot can be almost a
+			// day old: a listing that expired and was renewed since it was made
+			// is missing from it while it is live again. Only the keys planned
+			// for deletion are sent; the ones the MLS still has become keeps.
+			// A check that cannot be done deletes nothing in this run.
+			$planned_keys = array();
+			foreach ( $plan as $item ) {
+				if ( 'delete' === $item['decision'] ) {
+					$planned_keys[] = (string) $item['listing']['listing_key'];
+				}
+			}
+			if ( array() !== $planned_keys ) {
+				try {
+					$live = array_fill_keys( $this->environment->check_listings( $planned_keys ), true );
+				} catch ( Throwable $exception ) {
+					return $this->outcome( 'aborted', 'listing_check_failed' );
+				}
+				foreach ( $plan as $index => $item ) {
+					if ( 'delete' === $item['decision'] && isset( $live[ (string) $item['listing']['listing_key'] ] ) ) {
+						$plan[ $index ] = array(
+							'decision' => 'keep',
+							'listing'  => $item['listing'],
+						);
+					}
+				}
 			}
 
 			$kept    = 0;

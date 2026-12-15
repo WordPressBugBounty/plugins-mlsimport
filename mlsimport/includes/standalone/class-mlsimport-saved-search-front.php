@@ -3,9 +3,11 @@
  * Saved Search front end (Standalone mode only): everything a visitor touches.
  *
  *   - The "Save this search" button + its modal, printed into the results
- *     toolbar of the SEARCH RESULTS block only (next to the Sort control) via
- *     the `mlsimport_results_toolbar` action. Other listing grids (the archive,
- *     the MLS Listings block) fire the same action but never ask for the button.
+ *     toolbar of the SEARCH RESULTS and HALF MAP blocks only (next to the Sort
+ *     control) via the `mlsimport_results_toolbar` action. Other listing grids
+ *     (the archive, the MLS Listings block) fire the same action but never ask
+ *     for the button. On the Half Map a drawn area is a hidden "polygon" input of
+ *     the search form, so it is saved with the search (#428).
  *   - The AJAX endpoint the modal posts to (logged-in and anonymous visitors —
  *     no WordPress account is needed). An agent uses the very same button and
  *     types the client's name and email; the client still has to confirm.
@@ -216,13 +218,14 @@ class Mlsimport_Saved_Search_Front {
 
 	/**
 	 * Print the button + modal into a results toolbar — only when the surface
-	 * asked for it ($args['saved_search'], set by the Search Results block).
+	 * asked for it ($args['saved_search'], set by the Search Results and Half Map
+	 * blocks).
 	 *
 	 * @param array $args The grid's render args.
 	 * @return void
 	 */
 	public static function toolbar_button( $args ): void {
-		// Step 1 — only the Search Results block opts in, and only while enabled
+		// Step 1 — only the Search Results and Half Map blocks opt in, and only while enabled
 		// (re-checked here: the setting may be filtered per request).
 		if ( empty( $args['saved_search'] ) || ! Mlsimport_Saved_Search::enabled() ) {
 			return;
