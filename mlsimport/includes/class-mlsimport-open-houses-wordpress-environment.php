@@ -85,9 +85,13 @@ class Mlsimport_Open_Houses_WordPress_Environment implements Mlsimport_Open_Hous
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * A term that does not exist yet (no listing has had an open house) has
+	 * nothing to remove, and asking WordPress 7.2 to remove it by name raises
+	 * a PHP warning (issue #441).
 	 */
 	public function remove_term( int $listing_id, string $taxonomy, string $name ): void {
-		if ( taxonomy_exists( $taxonomy ) ) {
+		if ( taxonomy_exists( $taxonomy ) && term_exists( $name, $taxonomy ) ) {
 			wp_remove_object_terms( $listing_id, array( $name ), $taxonomy );
 		}
 	}

@@ -1789,6 +1789,7 @@ function mlsimport_property_agent_card( int $id = 0, array $args = array() ): st
 		array( 'badge', __( 'License', 'mlsimport' ), $a['license'] ),
 		array( 'hash', __( 'Agent MLS ID', 'mlsimport' ), $a['agent_mls_id'] ),
 		array( 'building', __( 'Office MLS ID', 'mlsimport' ), $a['office_mls_id'] ),
+		array( 'phone', __( 'Office Phone', 'mlsimport' ), $a['office_phone'] ),
 	);
 	$cred_html = '';
 	foreach ( $creds as $c ) {
@@ -1833,17 +1834,13 @@ function mlsimport_property_agent_card( int $id = 0, array $args = array() ): st
 	// Contact rail.
 	$html .= '<div class="mlsimport-property-agent__contact">';
 	$html .= '<p class="mlsimport-property-agent__contact-title">' . esc_html__( 'Get in touch', 'mlsimport' ) . '</p>';
-	// Primary call button when a phone exists.
+	// Company / agent phone as a plain text line.
 	if ( '' !== $tel ) {
-		$html .= '<a class="mlsimport-property-agent__btn mlsimport-property-agent__btn--primary" href="tel:' . esc_attr( $tel ) . '">' . mlsimport_property_icon( 'phone' ) . '<span>' . esc_html( $a['phone'] ) . '</span></a>';
+		$html .= '<p class="mlsimport-property-agent__office-line">' . mlsimport_property_icon( 'phone' ) . '<span>' . esc_html( $a['phone'] ) . '</span></p>';
 	}
 	// Outline message button when an email exists.
 	if ( '' !== (string) $a['email'] ) {
 		$html .= '<a class="mlsimport-property-agent__btn mlsimport-property-agent__btn--outline" href="mailto:' . esc_attr( $a['email'] ) . '">' . mlsimport_property_icon( 'message' ) . '<span>' . esc_html__( 'Send a message', 'mlsimport' ) . '</span></a>';
-	}
-	// Office phone line, when present.
-	if ( '' !== (string) $a['office_phone'] ) {
-		$html .= '<p class="mlsimport-property-agent__office-line">' . mlsimport_property_icon( 'building' ) . '<span>' . esc_html__( 'Office', 'mlsimport' ) . ' · ' . esc_html( $a['office_phone'] ) . '</span></p>';
 	}
 	// License line, when present.
 	if ( '' !== (string) $a['license'] ) {

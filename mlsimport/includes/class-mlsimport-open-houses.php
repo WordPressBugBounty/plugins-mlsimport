@@ -7,7 +7,9 @@
  * Houses (see CONTEXT.md) and turns them into the shape the site shows:
  * date, start and end in the site's timezone.
  *
- * Feed times are UTC ISO strings, e.g. "2026-11-29T18:00:00.000Z".
+ * Feed times are UTC ISO strings, e.g. "2026-11-29T18:00:00.000Z". REALTOR.ca
+ * (issue #441) sends local hours with no date instead, e.g. "14:00:00.00";
+ * they belong to the record's OpenHouseDate, in the site's timezone.
  *
  * @package MLSImport
  */
@@ -43,6 +45,13 @@ class Mlsimport_Open_Houses {
 	 * The label term name shown on theme cards and pages.
 	 */
 	const LABEL = 'Open House';
+
+	/**
+	 * REALTOR.ca (CREA DDF) event types that are not public Open Houses
+	 * (issue #441). Its public ones are "Open House" and "Live Stream Open
+	 * House".
+	 */
+	const NOT_PUBLIC_TYPES = array( 'tour', 'showing', 'conference', 'meeting', 'seminar', 'training' );
 
 	/**
 	 * Site operations (post meta).
@@ -82,8 +91,10 @@ class Mlsimport_Open_Houses {
 	 * Save what the feed sent about one listing's Open Houses.
 	 *
 	 * Step by step:
-	 * 1. Null means unknown (the API's Open House request failed): keep what
-	 *    is stored. A failure never wipes a listing's Open Houses.
+	 * 1. Null means unknown (the API's Open House request failed, or sent no
+	 *    key): keep what is stored. A failure never wipes a listing's Open
+	 *    Houses. The label is put back while a stored one is still upcoming,
+	 *    because the write just before replaced the listing's status terms.
 	 * 2. Apply the Open House rule to the raw records (upcoming()).
 	 * 3. Save the result (save()): an empty result clears the listing.
 	 *
@@ -92,8 +103,11 @@ class Mlsimport_Open_Houses {
 	 * @return void
 	 */
 	public function store( int $listing_id, $records ): void {
-		// Step 1: unknown keeps.
+		// Step 1: unknown keeps, the label included.
 		if ( ! is_array( $records ) ) {
+			if ( ! empty( $this->still_upcoming( $listing_id ) ) ) {
+				$this->set_label( $listing_id, true );
+			}
 			return;
 		}
 
@@ -114,15 +128,25 @@ class Mlsimport_Open_Houses {
 	 */
 	public function expire_due(): void {
 		foreach ( $this->environment->due_listings( $this->now ) as $listing_id ) {
-			$stored = $this->environment->get_meta( $listing_id, self::META_LIST );
-			$left   = array();
-			foreach ( is_array( $stored ) ? $stored : array() as $open_house ) {
-				if ( (int) ( $open_house['ends_at'] ?? 0 ) > $this->now ) {
-					$left[] = $open_house;
-				}
-			}
-			$this->save( $listing_id, $left );
+			$this->save( $listing_id, $this->still_upcoming( $listing_id ) );
 		}
+	}
+
+	/**
+	 * A listing's stored Open Houses that have not ended.
+	 *
+	 * @param int $listing_id Listing post id.
+	 * @return array[] Entries from upcoming(), soonest first; empty when none.
+	 */
+	private function still_upcoming( int $listing_id ): array {
+		$stored = $this->environment->get_meta( $listing_id, self::META_LIST );
+		$left   = array();
+		foreach ( is_array( $stored ) ? $stored : array() as $open_house ) {
+			if ( (int) ( $open_house['ends_at'] ?? 0 ) > $this->now ) {
+				$left[] = $open_house;
+			}
+		}
+		return $left;
 	}
 
 	/**
@@ -206,9 +230,9 @@ class Mlsimport_Open_Houses {
 	 * Turn raw feed records into the listing's upcoming Open Houses.
 	 *
 	 * Step by step:
-	 * 1. Keep only Open Houses: status Active or blank, type not Broker
+	 * 1. Keep only Open Houses: status Active or blank, a public type
 	 *    (is_open_house()).
-	 * 2. Convert the record's start and end (UTC) to the site's timezone.
+	 * 2. Turn the record's start and end into site time (local_time()).
 	 * 3. Drop it once its end has passed. With no end time it lasts until the
 	 *    end of its date in the site's timezone; with no start time it is all day.
 	 * 4. Sort soonest first.
@@ -227,8 +251,8 @@ class Mlsimport_Open_Houses {
 				continue;
 			}
 
-			$start = self::local_time( $record['OpenHouseStartTime'] ?? '', $tz );
-			$end   = self::local_time( $record['OpenHouseEndTime'] ?? '', $tz );
+			$start = self::local_time( $record['OpenHouseStartTime'] ?? '', (string) ( $record['OpenHouseDate'] ?? '' ), $tz );
+			$end   = self::local_time( $record['OpenHouseEndTime'] ?? '', (string) ( $record['OpenHouseDate'] ?? '' ), $tz );
 
 			// Past open houses are not upcoming: drop any whose end has passed.
 			// With no end time it lasts until the end of its date, site time.
@@ -253,8 +277,9 @@ class Mlsimport_Open_Houses {
 				// Absolute start instant (Unix) of a timed event; 0 for all-day. The
 				// date + start pair cannot say which day or which 01:30 the feed meant.
 				'starts_at' => $start ? $start->getTimestamp() : 0,
-				'virtual' => false !== stripos( (string) ( $record['OpenHouseType'] ?? '' ), 'virtual' ),
-				'link'    => (string) ( $record['VirtualOpenHouseURL'] ?? '' ),
+				// "Virtual" (Bridge) or "Live Stream Open House" (REALTOR.ca).
+				'virtual' => 1 === preg_match( '/virtual|live stream/i', (string) ( $record['OpenHouseType'] ?? '' ) ),
+				'link'    => (string) ( $record['VirtualOpenHouseURL'] ?? $record['LivestreamOpenHouseURL'] ?? '' ),
 				'remarks' => (string) ( $record['OpenHouseRemarks'] ?? '' ),
 			);
 		}
@@ -278,7 +303,7 @@ class Mlsimport_Open_Houses {
 	 * Whether a feed record is an Open House the public may attend.
 	 *
 	 * Broker-only visits ("Broker", "Broker Open", ...) are for agents and are
-	 * never shown to visitors. Only an "Active" or status-less record counts;
+	 * never shown to visitors, and neither are NOT_PUBLIC_TYPES. Only an "Active" or status-less record counts;
 	 * a feed that marks cancelled or ended visits keeps them out.
 	 *
 	 * @param array $record Raw RESO OpenHouse record.
@@ -289,20 +314,37 @@ class Mlsimport_Open_Houses {
 		if ( '' !== $status && 'active' !== strtolower( $status ) ) {
 			return false;
 		}
-		return false === stripos( (string) ( $record['OpenHouseType'] ?? '' ), 'broker' );
+		$type = strtolower( (string) ( $record['OpenHouseType'] ?? '' ) );
+		return false === strpos( $type, 'broker' ) && ! in_array( $type, self::NOT_PUBLIC_TYPES, true );
 	}
 
 	/**
-	 * Convert a feed UTC time to the site's timezone.
+	 * Turn a feed time into a moment in the site's timezone.
 	 *
-	 * @param string       $utc Feed time string, or '' / null when missing.
-	 * @param DateTimeZone $tz  The site's timezone.
+	 * Step by step:
+	 * 1. No time sent: null.
+	 * 2. Hours with no date (REALTOR.ca, "14:00:00.00") are already local:
+	 *    join them with the open house's date, in the site's timezone. Read
+	 *    alone they would land on today's date, in UTC.
+	 * 3. A full UTC time (Bridge) is converted to the site's timezone.
+	 *
+	 * @param string       $time Feed time string, or '' / null when missing.
+	 * @param string       $date The record's OpenHouseDate (Y-m-d).
+	 * @param DateTimeZone $tz   The site's timezone.
 	 * @return DateTimeImmutable|null Null when the feed sent no time.
 	 */
-	private static function local_time( $utc, DateTimeZone $tz ) {
-		if ( empty( $utc ) ) {
+	private static function local_time( $time, string $date, DateTimeZone $tz ) {
+		// Step 1: nothing sent.
+		if ( empty( $time ) ) {
 			return null;
 		}
-		return ( new DateTimeImmutable( (string) $utc ) )->setTimezone( $tz );
+
+		// Step 2: local hours belong to the open house's own date.
+		if ( preg_match( '/^\d{1,2}:\d{2}/', (string) $time ) ) {
+			return new DateTimeImmutable( $date . ' ' . $time, $tz );
+		}
+
+		// Step 3: a full UTC time.
+		return ( new DateTimeImmutable( (string) $time ) )->setTimezone( $tz );
 	}
 }

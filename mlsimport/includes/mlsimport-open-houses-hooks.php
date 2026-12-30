@@ -4,9 +4,11 @@
  *
  * 1. After every committed listing write (the Stored Listing Write success and
  *    warning events), the listing's `open_houses` from the listings API is
- *    saved by Mlsimport_Open_Houses::store(). The key is missing (null) when
- *    the API's Open House request failed or the provider is not supported
- *    yet: then nothing changes.
+ *    saved by Mlsimport_Open_Houses::store(). REALTOR.ca's come under
+ *    `open_houses_local` (issue #441): their times are local hours, which
+ *    7.2.11 and older would show on the wrong date, so they never see them.
+ *    The key is null when the API's Open House request failed and missing when
+ *    the provider is not supported yet: then nothing changes.
  * 2. The hourly `mlsimport_open_house_expiry` job removes ended Open Houses
  *    and the label, without calling the MLS.
  *
@@ -37,8 +39,8 @@ function mlsimport_open_houses() {
  * Step by step:
  * 1. Only a write that left a listing in place counts (created, updated,
  *    unchanged, saved with warnings); skipped and deleted ones do not.
- * 2. Read `open_houses` from the incoming listing: a list, or null when the
- *    key is missing.
+ * 2. Read `open_houses` from the incoming listing, or `open_houses_local`
+ *    (REALTOR.ca) when it is missing: a list, or null when there is none.
  * 3. Store it.
  *
  * @param array $result   Stored Listing Write result (outcome, listing_id).
@@ -54,7 +56,8 @@ function mlsimport_open_houses_after_write( $result, $property ) {
 	}
 
 	// Step 2: list or unknown.
-	$records = ( is_array( $property ) && is_array( $property['open_houses'] ?? null ) ) ? $property['open_houses'] : null;
+	$records = is_array( $property ) ? ( $property['open_houses'] ?? $property['open_houses_local'] ?? null ) : null;
+	$records = is_array( $records ) ? $records : null;
 	$records = apply_filters( 'mlsimport_open_houses_records', $records, $listing_id, $property );
 
 	// Step 3: store.

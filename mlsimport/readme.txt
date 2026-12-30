@@ -4,7 +4,7 @@ Tags: idx, idx-plugin, mls, real-estate, wordpress-idx
 Requires at least: 5.2
 Tested up to: 7.1.1
 Requires PHP: 8.0
-Stable tag: 7.2.11
+Stable tag: 7.2.12
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -173,6 +173,11 @@ Read the terms and conditions of using MLSimport APIs here : https://mlsimport.c
 
 
 == Changelog ==
+= 7.2.12 =
+* New: open houses. Listings from Bridge MLSes and REALTOR.ca now show their upcoming open houses on the property page, with the date, time, virtual tour link when the MLS sends one, the listing agent, and add to calendar links for Google, Outlook and Apple. Listings with an upcoming open house get an "Open House" label, which is removed after it ends. Works in standalone mode, where visitors can also search by open house, and on WpResidence, Houzez and Real Homes. On WpResidence sites with a saved property page layout, turn on the Open Houses section in the theme's layout settings. For pages made with a page builder, use the [mlsimport_open_houses] shortcode.
+* Improved: the Import Task page now shows every filter. A filter your MLS does not accept is greyed out with the note "MLS does not support this filter". Before, these filters were hidden, so it looked like something was missing. For example, MLS Grid tasks now show City, County, Postal Code and the price range as not supported.
+* Fixed: a field you untick in the import field settings no longer fills a category. Before, fields such as City Region, County or Appliances were still added to categories like Neighborhood, County or Features. The listing status is always imported, because the daily clean-up needs it. Please check your ticked fields after updating: Neighborhood Name is unticked by default, so tick it if you use it. To clean existing listings, run one full manual import on each task.
+
 = 7.2.11 =
 * New for standalone sites: sold listings for registered visitors only. Some MLS agreements (VOW data feeds, such as TRREB / PropTx sold data) allow sold listings only for visitors who registered and accepted Terms of Use. Turn it on under MLS Import Design Settings > Registered Visitors and choose the statuses (Closed by default). Visitors who are not logged in do not see those listings anywhere on the site, and opening one shows a Log in / Register page. The WordPress registration form asks them to accept your Terms of Use.
 * Security: only administrators can now add, edit or delete MLS listings, agents, saved searches and listing categories. Before, Contributors, Authors and Editors could create and change listings and agents.

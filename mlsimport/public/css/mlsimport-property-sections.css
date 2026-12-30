@@ -1768,7 +1768,7 @@ nav.mlsimport-property-subnav::-webkit-scrollbar {
    instead of forcing a horizontal scrollbar. */
 .mlsimport-property-agent__grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1.15fr) minmax(220px, 300px);
+	grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
 	gap: 30px;
 	align-items: start;
 }

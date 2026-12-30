@@ -3,7 +3,8 @@
  * mlsimport-admin.css
  * ---------------------------------------------------------------------------
  * Main admin stylesheet for the MLSImport plugin. Styles the wp-admin screens:
- * the import-task metaboxes, plugin settings/tools UI, field-mapping fieldsets,
+ * the import-task metaboxes and unsupported filter notices, plugin settings,
+ * tools UI, field-mapping fieldsets,
  * progress bars and log viewer, the 2025 card/tab layout, custom form controls
  * (switches, styled checkboxes, pill buttons), the deactivation exit-survey
  * modal, and the activity-log / import-history banners.
@@ -181,6 +182,16 @@ input.mlsimport_select_import_admin_all{
 	background-color: #f3efe7;
 	padding:20px;
 	border-radius: 14px;
+}
+
+/* Highlight only the unsupported filter notice, including the price range. */
+.mlsimport_param_wrapper fieldset[disabled] .mlsimport-exp > strong {
+	display: inline-block;
+	margin-top: 4px;
+	padding: 3px 9px;
+	border-radius: 6px;
+	background-color: var(--warning-soft);
+	color: var(--warning-deep);
 }
 
 .postbox .inside .mlsimport_param_wrapper  h2{

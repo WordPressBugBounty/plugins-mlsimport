@@ -138,6 +138,45 @@ final class Mlsimport_Stored_Listing_Fields {
 	}
 
 	/**
+	 * Leave out the ready-made taxonomy terms of the fields the owner unticked.
+	 *
+	 * The service turns theme fields (City, CityRegion, PropertyType, features)
+	 * into taxonomy terms itself, so prepare() never sees them and their
+	 * "Import it?" tick had no effect (issue #440). `taxonomy_fields` names the
+	 * MLS field of every term: { taxonomy: { field: terms } }.
+	 *
+	 * Step by step:
+	 * 1. Walk every taxonomy and every field that filled it.
+	 * 2. Skip the field when its tick is off. Two cases are kept: StandardStatus,
+	 *    because reconciliation reads the listing's status from its term, and a
+	 *    field with no row in the settings (City on Centris, which names it
+	 *    CityOrTownshipKey), because nobody could have unticked it.
+	 * 3. Rebuild the `taxonomies` block from the fields that are left.
+	 *
+	 * @param array<string, mixed> $property      Incoming raw MLS property.
+	 * @param array<string, mixed> $configuration Active Field Configuration.
+	 * @return array<string, mixed> The property with only the allowed terms.
+	 */
+	public function remove_unticked_terms( array $property, array $configuration ): array {
+		// An older service names no sources: nothing can be told apart.
+		if ( ! is_array( $property['taxonomy_fields'] ?? null ) ) {
+			return $property;
+		}
+		$selected   = (array) ( $configuration['mls-fields'] ?? array() );
+		$taxonomies = array();
+		foreach ( $property['taxonomy_fields'] as $taxonomy => $fields ) {
+			foreach ( (array) $fields as $field => $terms ) {
+				if ( 'StandardStatus' !== $field && 1 !== (int) ( $selected[ $field ] ?? 1 ) ) {
+					continue;
+				}
+				$taxonomies[ $taxonomy ] = array_merge( $taxonomies[ $taxonomy ] ?? array(), array_values( (array) $terms ) );
+			}
+		}
+		$property['taxonomies'] = $taxonomies;
+		return $property;
+	}
+
+	/**
 	 * Normalize scalar, list, and nested-array values to one stored string.
 	 *
 	 * @param mixed $value Raw RESO field value.

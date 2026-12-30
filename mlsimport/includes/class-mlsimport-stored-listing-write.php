@@ -409,6 +409,15 @@ final class Mlsimport_Stored_Listing_Write {
 					: array(),
 				! empty( $settings['one_term_per_value'] )
 			);
+			// Issue #440: the service also sends ready-made taxonomy terms (City,
+			// CityRegion, features ...). Leave out the ones whose field is
+			// unticked before anything is stored.
+			$property = $this->fields->remove_unticked_terms(
+				$property,
+				is_array( $settings['field_configuration'] ?? null )
+					? $settings['field_configuration']
+					: array()
+			);
 			if ( ! $this->environment->write_required_data( $listing_id, $property, $field_projection, $settings ) ) {
 				throw new RuntimeException( 'Required listing data could not be saved.' );
 			}

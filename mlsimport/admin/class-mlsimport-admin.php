@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   - Settings registration + validation callbacks (register_setting) for the
  *     several mlsimport_admin_* option groups.
  *   - The mlsimport_item (Import Task) metaboxes: rendering the import-parameter
- *     form and saving its post meta.
+ *     form, showing unsupported filters as disabled, and saving its post meta.
  *   - The MLS connection test and SaaS token/metadata retrieval.
  *     SaaS account identifiers accept username or email in the existing field.
  *   - Building the RESO listing-request arguments from an Import Task's meta.
@@ -1837,7 +1837,7 @@ class Mlsimport_Admin {
                 $mlsimportItemStatCron  = esc_html(get_post_meta($postId, 'mlsimport_item_stat_cron', true));
                 $lastDate                               = get_post_meta($postId, 'mlsimport_last_date', true);
                 $status                                 = get_option('mlsimport_force_stop_' . $postId);
-                $fieldImport                    = $this->mlsimport_task_fields( mlsimport_task_mls_id( (int) $postId ) );
+                $fieldImport                    = $this->mlsimport_task_fields( mlsimport_task_mls_id( (int) $postId ), true );
                 // The TASK's own connection (#277): a bound task displays and
                 // requests against its binding; a new/unstamped task resolves
                 // to the current connection inside the helper.
@@ -1882,7 +1882,8 @@ class Mlsimport_Admin {
 
 
 	/**
-	 * Generate Meta Options HTML
+	 * Render the task form. Disable a whole fieldset for each unsupported
+	 * filter so its controls cannot be edited or submitted with the task.
 	 *
 	 * @param int $postId The post ID.
 	 * @param int|null $foundItems The number of found items, or null when the
@@ -2121,30 +2122,25 @@ class Mlsimport_Admin {
 			</fieldset>
 
 			<?php
-			// The price range is not part of the field catalog, so the task's
-			// provider is asked directly; an MLS that cannot filter ListPrice
-			// (MLS Grid) gets no price inputs and its adapter drops the range.
-			if ( $this->mlsimport_task_provider( (int) $mlsimportMlsId )->price_filter_supported() ) :
-					// The inputs show the range that is really sent to the MLS:
-					// blank when there is no price limit (nothing is pre-filled,
-					// so an untouched task has no hidden 10,000,000 cap).
-					$mlsimportPriceFields  = mlsimport_task_price_fields( (int) $postId );
-					$mlsimportItemMinPrice = $mlsimportPriceFields['min'];
-					$mlsimportItemMaxPrice = $mlsimportPriceFields['max'];
+			// Price sits outside the field catalog. Use the same provider rule
+			// for both ends of the range and the same notice as the other filters.
+			$unsupported_notice    = __( 'MLS does not support this filter', 'mlsimport' );
+			$price_supported       = $this->mlsimport_task_provider( (int) $mlsimportMlsId )->price_filter_supported();
+			$mlsimportPriceFields  = mlsimport_task_price_fields( (int) $postId );
+			$mlsimportItemMinPrice = $mlsimportPriceFields['min'];
+			$mlsimportItemMaxPrice = $mlsimportPriceFields['max'];
 			?>
-			<fieldset class="mlsimport-fieldset">
+			<fieldset class="mlsimport-fieldset" <?php disabled( ! $price_supported ); ?>>
 				<label class="mlsimport-label">
 					<?php esc_html_e('Price Between', 'mlsimport'); ?>
 				</label>
+				<?php if ( ! $price_supported ) : ?>
+					<p class="mlsimport-exp"><strong><?php echo esc_html( $unsupported_notice ); ?></strong></p>
+				<?php endif; ?>
 				<input type="text" class="mlsimport-select mlsimport-input mlsimport-2025-input  " id="mlsimport_item_min_price" name="mlsimport_item_min_price" value="<?php echo esc_attr($mlsimportItemMinPrice); ?>" placeholder="<?php esc_attr_e('no minimum', 'mlsimport'); ?>"> and
 				<input type="text" class="mlsimport-select mlsimport-input mlsimport-2025-input " id="mlsimport_item_max_price" name="mlsimport_item_max_price" value="<?php echo esc_attr($mlsimportItemMaxPrice); ?>" placeholder="<?php esc_attr_e('no maximum', 'mlsimport'); ?>">
 			</fieldset>
-			<?php endif; ?>
-
 			<?php
-			// $fieldImport is already adjusted by the TASK's provider
-			// (mlsimport_task_fields(), called by the caller).
-
 			// Render one fieldset per import parameter.
 			foreach ($fieldImport as $key => $field):
 				// Skip fields flagged hidden.
@@ -2158,20 +2154,24 @@ class Mlsimport_Admin {
 				// Current saved value + select-all flag for this field.
 				$value = get_post_meta($postId, $name, true);
 				$valueCheck = get_post_meta($postId, $nameCheck, true);
-				// extraCity/extraCounty render as a toggle button, not a plain label.
-				$extraClass = '';
-				if ('extraCity' === $key || 'extraCounty' === $key) {
-					$extraClass = ' mlsimport_hidden_field_button button mlsimport_button';
-				}
+				// Disabled extra inputs stay visible without an interactive toggle.
+				$unsupported  = ! empty( $field['unsupported'] );
+				$toggle_extra = ! $unsupported && in_array( $key, array( 'extraCity', 'extraCounty' ), true );
+				$extraClass   = $toggle_extra ? ' mlsimport_hidden_field_button button mlsimport_button' : '';
 				?>
-				<fieldset class="mlsimport-fieldset">
+				<fieldset class="mlsimport-fieldset" <?php disabled( $unsupported ); ?>>
 					<label class="mlsimport-label <?php echo esc_attr($extraClass); ?>" for="<?php echo esc_attr($name); ?>">
 						<?php echo esc_html($field['label']); ?>
 					</label>
-					<?php if ('extraCity' === $key || 'extraCounty' === $key): ?>
+					<?php if ( $toggle_extra ) : ?>
 					<div class="mlsimport-input-wrapper" style="display:none">
 						<?php endif; ?>
-						<p class="mlsimport-exp"><?php echo wp_kses_post($this->mlsimport_notes_for_mls($mlsimportMlsId, $name, $field['description'])); ?>
+						<?php if ( $unsupported ) : ?>
+						<p class="mlsimport-exp">
+							<strong><?php echo esc_html( $unsupported_notice ); ?></strong>
+						</p>
+						<?php else : ?>
+						<p class="mlsimport-exp"><?php echo wp_kses_post( $this->mlsimport_notes_for_mls( $mlsimportMlsId, $name, $field['description'] ) ); ?>
 							<?php
 							// Whether the "select all" checkbox is currently on.
 							$isCheckboxAdmin = 0;
@@ -2220,6 +2220,7 @@ class Mlsimport_Admin {
 								<input type="checkbox" class="mlsimport-import-checkbox" name="<?php echo esc_attr($nameCheck); ?>" value="1" <?php print esc_attr(checked($isCheckboxAdmin, 1, 0)); ?>/>
 							<?php endif; ?>
 						</p>
+						<?php endif; ?>
 
 						<?php
 						$permittedStatus = ['active', 'active under contract', 'coming soon', 'activeundercontract', 'comingsoon', 'pending'];
@@ -2242,7 +2243,8 @@ class Mlsimport_Admin {
 
 							// City/County lists can hold 300+ entries — render a filter
 							// input above the full native multi-select listbox.
-							$searchableClass   = $this->mlsimport_searchable_select_class($key);
+							// Only attach the JavaScript option toggles to editable lists.
+							$searchableClass   = $unsupported ? '' : $this->mlsimport_searchable_select_class($key);
 							$isSearchable      = '' !== $searchableClass;
 							$searchPlaceholder = $isSearchable
 								? esc_html__('Type to search…', 'mlsimport')
@@ -2305,7 +2307,7 @@ class Mlsimport_Admin {
 						<?php elseif ($field['type'] === 'input'): ?>
 							<input type="text" class="mlsimport-select mlsimport-input mlsimport-2025-input" id="<?php echo esc_attr($name); ?>" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr($value); ?>">
 						<?php endif; ?>
-						<?php if ('extraCity' === $key || 'extraCounty' === $key): ?>
+						<?php if ( $toggle_extra ) : ?>
 					</div>
 				<?php endif; ?>
 				</fieldset>
@@ -2901,15 +2903,26 @@ public function mlsimport_saas_start_doing_reconciliation() {
 	 *    legacy configurations only. (Example: CREA DDF has no PropertyType
 	 *    filter; Rapattoni takes one PropertyType only.)
 	 *
-	 * @param int $mls_id The MLS Connection (a task's own connection).
+	 * @param int  $mls_id The MLS Connection (a task's own connection).
+	 * @param bool $include_unsupported Show unavailable filters in the editor only.
 	 * @return array Field key => definition (label, description, type, multiple, values).
 	 */
-	public function mlsimport_task_fields( int $mls_id ) {
+	public function mlsimport_task_fields( int $mls_id, bool $include_unsupported = false ) {
 		// Step 1: the shared list.
 		$fields = $this->mlsimport_saas_return_mls_fields( $mls_id );
 
 		// Step 2: the provider's own adjustments.
-		return $this->mlsimport_task_provider( $mls_id )->prepare_import_task_fields( $fields );
+		$supported = $this->mlsimport_task_provider( $mls_id )->prepare_import_task_fields( $fields );
+		if ( ! $include_unsupported ) {
+			return $supported;
+		}
+
+		// Keep the catalog order and any provider-specific control changes.
+		// Only the editor needs placeholders for fields the provider removed.
+		foreach ( $fields as $key => $field ) {
+			$fields[ $key ] = $supported[ $key ] ?? ( $field + array( 'unsupported' => true ) );
+		}
+		return $fields;
 	}
 
 	/**
